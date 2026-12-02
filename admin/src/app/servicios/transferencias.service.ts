@@ -9,11 +9,14 @@ import { environment } from '../../environments/environment';
 })
 export class TransferenciasService {
   constructor(private http: HttpClient, private generales: GeneralesService) { }
-  headers: HttpHeaders = new HttpHeaders({
-    'Content-Type' : 'application/json',
-    Authorization : 'bearer ' + localStorage.getItem('token')
-  });
   uri = environment.url+'transferencias/';
+
+  private get headers(): HttpHeaders {
+    return new HttpHeaders({
+      'Content-Type' : 'application/json',
+      Authorization : 'bearer ' + localStorage.getItem('token')
+    });
+  }
   
   recibidas(body: any) {
     const url = this.uri + 'recibidas';

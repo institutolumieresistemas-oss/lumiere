@@ -14,7 +14,7 @@ export class TransferenciasComponent {
     encabezados: ['calendario', 'formato', 'entrada', 'date', 'salida'],
     busqueda: true
   };
-  datos: any;
+  datos: any[] = [];
   listas = {
     niveles: [],
     calendarios: [],
@@ -28,6 +28,27 @@ export class TransferenciasComponent {
   
   ngOnInit(): void {
     this.mostrar();
+  }
+
+  private asignarColorEstatus(transferencia: any) {
+    if (!transferencia) {
+      return transferencia;
+    }
+    const aceptado = Number(transferencia.aceptado);
+    const activo = transferencia.activo !== undefined && transferencia.activo !== null ? Number(transferencia.activo) : 1;
+    const eliminado = transferencia.eliminado !== undefined && transferencia.eliminado !== null ? Number(transferencia.eliminado) : 0;
+
+    let bg = 'bg-amarillo';
+    if (aceptado === 2 || activo === 0 || eliminado === 1) {
+      bg = 'bg-rojo';
+    } else if (aceptado === 1) {
+      bg = 'bg-verde';
+    }
+
+    return {
+      ...transferencia,
+      bg
+    };
   }
   
   modal(vista: any){
@@ -44,7 +65,8 @@ export class TransferenciasComponent {
       this.servicio.nuevo(dato).subscribe((respuesta: any) => {
         this.cargando = false;
         this.generales.mensajeCorrecto('Transferencia agregada correctamente');
-        this.datos = this.generales.agregarDatoArray(this.datos, respuesta);
+        const nuevaTransferencia = this.asignarColorEstatus(respuesta);
+        this.datos = [nuevaTransferencia, ...(Array.isArray(this.datos) ? this.datos : [])];
         this.generales.cerrarModal();
       },
       error => {
@@ -60,7 +82,7 @@ export class TransferenciasComponent {
       this.servicio.modificar(dato).subscribe((respuesta: any) => {
         this.cargando = false;
         this.generales.mensajeCorrecto('Transferencia modificada correctamente');
-        this.datos = this.generales.agregarDatoArray(this.datos, respuesta);
+        this.datos = this.generales.actualizarDatoArray(this.datos, this.asignarColorEstatus(respuesta));
         this.generales.cerrarModal();
       },
       error => {
@@ -75,8 +97,9 @@ export class TransferenciasComponent {
     this.cargando = true;
     this.servicio.creadas({}).subscribe((respuesta: any) => {
       this.cargando = false;
-      this.datos = respuesta.datos;
-      this.listas = respuesta.listas;
+      const registros = Array.isArray(respuesta?.datos) ? respuesta.datos : [];
+      this.datos = registros.map((item: any) => this.asignarColorEstatus(item));
+      this.listas = respuesta?.listas ?? { niveles: [], calendarios: [], sucursales: [] };
     },
     error => {
       this.cargando = false;

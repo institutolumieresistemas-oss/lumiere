@@ -21,16 +21,46 @@
           where('transferencias.eliminado', '=', 0)->
           where('transferencias.aceptado', '=', 0)->
           select('transferencias.*', 'calendarios.nombre as calendario', 'niveles.nombre as nivel')->get();
-      } catch (Exception $e) {
+      } catch (\Exception $e) {
         return null;
       }
     }
 
-    function creadas($calendarioID){
+    function creadas($calendarioID = null){
       try {
-        return Transferencia::where('transferencias.idCalendario', '=', $calendarioID)->get();
-      } catch (Exception $e) {
-        return null;
+        return DB::table('transferencias')
+          ->leftJoin('calendarios', 'transferencias.idCalendario', '=', 'calendarios.id')
+          ->leftJoin('niveles', 'transferencias.idNivel', '=', 'niveles.id')
+          ->leftJoin('sucursales as se', 'transferencias.idSucursalEntrada', '=', 'se.id')
+          ->leftJoin('sucursales as ss', 'transferencias.idSucursalSalida', '=', 'ss.id')
+          ->leftJoin('usuarios as uc', 'transferencias.idUsuarioCreo', '=', 'uc.id')
+          ->leftJoin('empleados as ec', 'uc.idEmpleado', '=', 'ec.id')
+          ->leftJoin('usuarios as ua', 'transferencias.idUsuarioAcepto', '=', 'ua.id')
+          ->leftJoin('empleados as ea', 'ua.idEmpleado', '=', 'ea.id')
+          ->where('transferencias.eliminado', '=', 0)
+          ->select(
+            'transferencias.*',
+            'calendarios.nombre as calendario',
+            'niveles.nombre as nivel',
+            'se.nombre as entrada',
+            'se.nombre as sucursal',
+            'ss.nombre as salida',
+            DB::raw('COALESCE(ec.nombre, uc.usuario) as creo'),
+            DB::raw('COALESCE(ea.nombre, ua.usuario) as acepto'),
+            DB::raw("CONCAT('$', FORMAT(IFNULL(transferencias.monto, 0), 2)) as formato"),
+            DB::raw("CONCAT('$', FORMAT(IFNULL(transferencias.monto, 0), 2)) as montoFormato"),
+            DB::raw("IF(transferencias.created_at IS NOT NULL, DATE_FORMAT(transferencias.created_at, '%d/%m/%Y %H:%i:%s'), '') as date"),
+            DB::raw("IF(transferencias.created_at IS NOT NULL, DATE_FORMAT(transferencias.created_at, '%d-%m-%Y %H:%i:%s'), '') as fechaFormato"),
+            DB::raw("(CASE
+              WHEN (transferencias.aceptado = 2 OR transferencias.activo = 0) THEN 'bg-rojo'
+              WHEN (transferencias.aceptado = 1) THEN 'bg-verde'
+              ELSE 'bg-amarillo'
+            END) as bg")
+          )
+          ->orderBy('transferencias.id', 'desc')
+          ->get();
+      } catch (\Exception $e) {
+        return [];
       }
     }
 
@@ -47,20 +77,35 @@
             'activo' => 1,
             'eliminado' => 0
         ]);
-      } catch (Exception $e) {
+      } catch (\Exception $e) {
         return null;
       }
     }
 
     function completar($transferencia){
       try {
-        $transferencia->sucursal = Sucursale::find($transferencia->idSucursalEntrada)->nombre;
-        $transferencia->calendario = Calendario::find($transferencia->idCalendario)->nombre;
-        $transferencia->montoFormato = "$".number_format($transferencia->monto, 2, '.', ',');
-        $transferencia->fechaFormato = Carbon::parse($transferencia->created_at)->format('d-m-Y h:i:s');
+        if (!$transferencia) {
+          return null;
+        }
+        $sucursalEntrada = DB::table('sucursales')->where('id', '=', $transferencia->idSucursalEntrada)->value('nombre');
+        $sucursalSalida = DB::table('sucursales')->where('id', '=', $transferencia->idSucursalSalida)->value('nombre');
+        $calendario = DB::table('calendarios')->where('id', '=', $transferencia->idCalendario)->value('nombre');
+
+        $transferencia->sucursal = $sucursalEntrada;
+        $transferencia->entrada = $sucursalEntrada;
+        $transferencia->salida = $sucursalSalida;
+        $transferencia->calendario = $calendario;
+        $transferencia->formato = "$".number_format(floatval($transferencia->monto), 2, '.', ',');
+        $transferencia->montoFormato = $transferencia->formato;
+        $transferencia->date = $transferencia->created_at ? Carbon::parse($transferencia->created_at)->format('d/m/Y H:i:s') : '';
+        $transferencia->fechaFormato = $transferencia->created_at ? Carbon::parse($transferencia->created_at)->format('d-m-Y H:i:s') : '';
+        $aceptado = intval($transferencia->aceptado);
+        $transferencia->bg = ($aceptado === 2 || intval($transferencia->activo) === 0)
+          ? 'bg-rojo'
+          : (($aceptado === 1) ? 'bg-verde' : 'bg-amarillo');
         return $transferencia;
-      } catch (Exception $e) {
-        return null;
+      } catch (\Exception $e) {
+        return $transferencia;
       }
     }
 
@@ -68,11 +113,15 @@
       try {
         return array(
           'calendarios' => Calendario::where('eliminado', '=', 0)->where('activo', '=', 1)->get(),
-          'sucursales' => Sucursale::where('eliminado', '=', 0)->get(),
+          'sucursales' => DB::table('sucursales')->where('eliminado', '=', 0)->select('id', 'nombre', 'abreviatura', 'activo', 'eliminado')->get(),
           'niveles' => Nivele::where('eliminado', '=', 0)->where('activo', '=', 1)->get()
         );
-      } catch (Exception $e) {
-        return null;
+      } catch (\Exception $e) {
+        return array(
+          'calendarios' => [],
+          'sucursales' => [],
+          'niveles' => []
+        );
       }
     }
 
@@ -99,7 +148,7 @@
             'activo' => 1,
             'eliminado' => 0,
         ]);
-      } catch (Exception $e) {
+      } catch (\Exception $e) {
         return null;
       }
     }
@@ -126,7 +175,7 @@
             'activo' => 1,
             'eliminado' => 0,
         ]);
-      } catch (Exception $e) {
+      } catch (\Exception $e) {
         return null;
       }
     }
@@ -141,7 +190,7 @@
         $dato->save();
 
         return $dato;
-      } catch (Exception $e) {
+      } catch (\Exception $e) {
         return null;
       }
     }
@@ -153,7 +202,7 @@
         $dato->save();
 
         return $dato;
-      } catch (Exception $e) {
+      } catch (\Exception $e) {
         return null;
       }
     }

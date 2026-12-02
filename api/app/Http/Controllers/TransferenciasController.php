@@ -1,6 +1,7 @@
 <?php
 
 namespace App\Http\Controllers;
+use App\Transferencia;
 use App\Clases\Transferencias;
 use App\Clases\Consultas;
 use App\Clases\Sucursales;
@@ -23,7 +24,7 @@ class TransferenciasController extends BaseController
             
 
             return response()->json($transferencia, 200);
-        }catch(Exception $e){
+        }catch(\Exception $e){
             return response()->json('Error de servidor', 400);
         }
     }
@@ -32,11 +33,11 @@ class TransferenciasController extends BaseController
         try {
             $funciones = new Transferencias();
             $respuesta = array(
-                'datos' => $funciones->creadas($request['calendarioID']),
+                'datos' => $funciones->creadas(),
                 'listas' => $funciones->listas() 
             );
             return response()->json($respuesta, 200);
-        } catch (Exception $e) {
+        } catch (\Exception $e) {
             return response()->json('Error en el servidor', 400);
         }
     }
@@ -45,7 +46,7 @@ class TransferenciasController extends BaseController
         try {
             $funciones = new Transferencias();
             return response()->json($funciones->recibidas($request['sucursalID']), 200);
-        } catch (Exception $e) {
+        } catch (\Exception $e) {
             return response()->json('Error en el servidor', 400);
         }
     }
@@ -60,7 +61,7 @@ class TransferenciasController extends BaseController
             $transferencia->save();
 
             return response()->json($transferencia, 200);
-        }catch(Exception $e){
+        }catch(\Exception $e){
             return response()->json('Error de servidor', 400);
         }
     }
@@ -71,7 +72,7 @@ class TransferenciasController extends BaseController
             $transferencia->delete();
 
             return response()->json($transferencia, 200);
-        }catch(Exception $e){
+        }catch(\Exception $e){
             return response()->json('Error de servidor', 400);
         }
     }
@@ -90,7 +91,7 @@ class TransferenciasController extends BaseController
 
             $consultas->commit();
             return response()->json($dato, 200);
-        }catch(Exception $e){
+        }catch(\Exception $e){
             $consultas->rollback();
             return response()->json('Error de servidor', 400);
         }
@@ -101,7 +102,7 @@ class TransferenciasController extends BaseController
             $funciones = new Transferencias();
 
             return response()->json($funciones->rechazarTransferencia($request['id']), 200);
-        }catch(Exception $e){
+        }catch(\Exception $e){
             return response()->json('Error de servidor', 400);
         }
     }

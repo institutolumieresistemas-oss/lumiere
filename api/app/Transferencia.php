@@ -6,6 +6,7 @@ use Illuminate\Auth\Authenticatable;
 use Illuminate\Contracts\Auth\Access\Authorizable as AuthorizableContract;
 use Illuminate\Contracts\Auth\Authenticatable as AuthenticatableContract;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
 use Laravel\Lumen\Auth\Authorizable;
 
 class Transferencia extends Model implements AuthenticatableContract, AuthorizableContract
@@ -41,7 +42,16 @@ class Transferencia extends Model implements AuthenticatableContract, Authorizab
      *
      * @var array
      */
-    protected $hidden = [];
+    protected $hidden = [
+        'sucursalEntrada',
+        'sucursalSalida',
+        'calendarioSeleccionado',
+        'usuarioCreo',
+        'usuarioAcepto',
+        'nivelSeleccionado',
+        'ingresoSeleccionado',
+        'egresoSeleccionado'
+    ];
 
     /**
      * Appends
@@ -114,60 +124,107 @@ class Transferencia extends Model implements AuthenticatableContract, Authorizab
 
     public function getEntradaAttribute()
     {
-        return $this->sucursalEntrada
-            ? $this->sucursalEntrada->nombre
+        if (array_key_exists('entrada', $this->attributes)) {
+            return $this->attributes['entrada'];
+        }
+        return $this->idSucursalEntrada
+            ? DB::table('sucursales')->where('id', '=', $this->idSucursalEntrada)->value('nombre')
             : null;
     }
 
     public function getSalidaAttribute()
     {
-        return $this->sucursalSalida
-            ? $this->sucursalSalida->nombre
+        if (array_key_exists('salida', $this->attributes)) {
+            return $this->attributes['salida'];
+        }
+        return $this->idSucursalSalida
+            ? DB::table('sucursales')->where('id', '=', $this->idSucursalSalida)->value('nombre')
             : null;
     }
 
     public function getCalendarioAttribute()
     {
-        return $this->calendarioSeleccionado
-            ? $this->calendarioSeleccionado->nombre
+        if (array_key_exists('calendario', $this->attributes)) {
+            return $this->attributes['calendario'];
+        }
+        return $this->idCalendario
+            ? DB::table('calendarios')->where('id', '=', $this->idCalendario)->value('nombre')
             : null;
     }
 
     public function getCreoAttribute()
     {
-        return $this->usuarioCreo
-            ? $this->usuarioCreo->nombre
-            : null;
+        if (array_key_exists('creo', $this->attributes)) {
+            return $this->attributes['creo'];
+        }
+        if (!$this->idUsuarioCreo) {
+            return null;
+        }
+        $registro = DB::table('usuarios')
+            ->leftJoin('empleados', 'usuarios.idEmpleado', '=', 'empleados.id')
+            ->where('usuarios.id', '=', $this->idUsuarioCreo)
+            ->select(DB::raw('COALESCE(empleados.nombre, usuarios.usuario) as nombre'))
+            ->first();
+        return $registro ? $registro->nombre : null;
     }
 
     public function getAceptoAttribute()
     {
-        return $this->usuarioAcepto
-            ? $this->usuarioAcepto->nombre
-            : null;
+        if (array_key_exists('acepto', $this->attributes)) {
+            return $this->attributes['acepto'];
+        }
+        if (!$this->idUsuarioAcepto) {
+            return null;
+        }
+        $registro = DB::table('usuarios')
+            ->leftJoin('empleados', 'usuarios.idEmpleado', '=', 'empleados.id')
+            ->where('usuarios.id', '=', $this->idUsuarioAcepto)
+            ->select(DB::raw('COALESCE(empleados.nombre, usuarios.usuario) as nombre'))
+            ->first();
+        return $registro ? $registro->nombre : null;
     }
 
     public function getNivelAttribute()
     {
-        return $this->nivelSeleccionado
-            ? $this->nivelSeleccionado->nombre
+        if (array_key_exists('nivel', $this->attributes)) {
+            return $this->attributes['nivel'];
+        }
+        return $this->idNivel
+            ? DB::table('niveles')->where('id', '=', $this->idNivel)->value('nombre')
             : null;
     }
 
     public function getFormatoAttribute()
     {
-        return '$' . number_format($this->monto, 2, '.', ',');
+        if (array_key_exists('formato', $this->attributes)) {
+            return $this->attributes['formato'];
+        }
+        return '$' . number_format(floatval($this->monto), 2, '.', ',');
     }
 
     public function getBgAttribute()
     {
-        return $this->aceptado == 1
-            ? 'bg-verde'
-            : 'bg-rojo';
+        if (array_key_exists('bg', $this->attributes) && $this->attributes['bg'] !== null) {
+            return $this->attributes['bg'];
+        }
+        $aceptado = intval($this->aceptado);
+        $inactivo = isset($this->attributes['activo']) && $this->attributes['activo'] !== null && intval($this->attributes['activo']) === 0;
+        $eliminado = isset($this->attributes['eliminado']) && intval($this->attributes['eliminado']) === 1;
+
+        if ($aceptado === 2 || $inactivo || $eliminado) {
+            return 'bg-rojo';
+        }
+        if ($aceptado === 1) {
+            return 'bg-verde';
+        }
+        return 'bg-amarillo';
     }
 
     public function getDateAttribute()
     {
+        if (array_key_exists('date', $this->attributes)) {
+            return $this->attributes['date'];
+        }
         return $this->created_at
             ? date('d/m/Y H:i:s', strtotime($this->created_at))
             : null;
