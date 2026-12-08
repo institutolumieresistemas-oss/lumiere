@@ -1,0 +1,148 @@
+<div class="modal-header bg-info text-white">
+    <h5 class="modal-title mb-0 text-white">
+        <i class="fas fa-receipt mr-2"></i>
+        {{ soloLectura ? 'Historial de Pagos' : 'Registrar Abono / Pago' }} — Express #{{ express?.id }}
+    </h5>
+    <button type="button" class="close text-white" (click)="cerrar()" aria-label="Close">
+        <span aria-hidden="true">&times;</span>
+    </button>
+</div>
+
+<div class="modal-body">
+    <div class="container-fluid">
+        <div class="alert alert-light border d-flex justify-content-between align-items-center mb-3">
+            <div>
+                <strong class="d-block">{{ express?.nombre }}</strong>
+                <small class="text-muted">
+                    {{ express?.tipoContacto === 'tutor' ? 'Padre/Tutor' : 'Alumno' }} · Tel: {{ express?.celular }} ·
+                    {{ express?.calendario }} / {{ express?.nivel }}
+                </small>
+            </div>
+            <div class="text-right">
+                <small class="text-muted d-block">Total abonado</small>
+                <strong class="text-success h5 mb-0">${{ generales.milesNumeros((express?.totalPagado || 0).toString()) }}</strong>
+            </div>
+        </div>
+
+        <!-- Historial de pagos -->
+        <h6 class="font-weight-bold text-dark mb-2">Pagos registrados ({{ express?.pagos?.length || 0 }})</h6>
+        <div class="table-responsive mb-3">
+            <table class="table table-sm table-striped table-bordered mb-0">
+                <thead class="bg-light">
+                    <tr>
+                        <th>Folio Ingreso</th>
+                        <th>Fecha</th>
+                        <th>Forma</th>
+                        <th>Cuenta / Ref.</th>
+                        <th class="text-right">Monto</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @for (p of express?.pagos || []; track p.id) {
+                        <tr>
+                            <td class="font-weight-bold text-primary">{{ p.folio || ('#' + p.idIngreso) }}</td>
+                            <td class="small">{{ p.created_at || p.fecha }}</td>
+                            <td>{{ p.formaPago }}</td>
+                            <td class="small">
+                                {{ p.idFormaPago > 1 ? (p.cuenta + (p.referencia ? ' · ' + p.referencia : '')) : 'Efectivo' }}
+                            </td>
+                            <td class="text-right font-weight-bold text-success">${{ generales.milesNumeros(p.monto.toString()) }}</td>
+                        </tr>
+                    } @empty {
+                        <tr>
+                            <td colspan="5" class="text-center text-muted small">Sin pagos registrados</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        @if (!soloLectura && express?.estatus === 'pendiente') {
+            <hr>
+            <h6 class="font-weight-bold text-success mb-2">
+                <i class="fas fa-plus-circle mr-1"></i> Nuevo pago (se cargará a Ingresos)
+            </h6>
+
+            <div class="row">
+                <div class="col-md-4 mb-2">
+                    <label class="small font-weight-bold">Forma de pago <span class="text-danger">*</span></label>
+                    <select class="form-control form-control-sm" [ngModel]="pago.idFormaPago" (ngModelChange)="cambiarFormaPago($event)">
+                        <option [ngValue]="0">-- Selecciona --</option>
+                        @for (forma of catalogos.formas; track forma.id) {
+                            <option [ngValue]="+forma.id">{{ forma.nombre }}</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-4 mb-2">
+                    <label class="small font-weight-bold">Método de pago</label>
+                    <select class="form-control form-control-sm" [(ngModel)]="pago.idMetodoPago">
+                        @for (metodo of catalogos.metodos; track metodo.id) {
+                            <option [ngValue]="+metodo.id">{{ metodo.nombre }}</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-4 mb-2">
+                    <label class="small font-weight-bold">Monto <span class="text-danger">*</span></label>
+                    <input type="number" step="0.01" min="0" class="form-control form-control-sm" [(ngModel)]="pago.monto" placeholder="0.00">
+                </div>
+            </div>
+
+            @if (pago.idFormaPago > 1) {
+                <div class="row mt-1">
+                    <div class="col-md-4 mb-2">
+                        <label class="small font-weight-bold">Banco <span class="text-danger">*</span></label>
+                        <select class="form-control form-control-sm" [(ngModel)]="pago.idBanco">
+                            <option [ngValue]="0">-- Selecciona --</option>
+                            @for (banco of catalogos.bancos; track banco.id) {
+                                <option [ngValue]="+banco.id">{{ banco.nombre }}</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-md-4 mb-2">
+                        <label class="small font-weight-bold">Cuenta destino <span class="text-danger">*</span></label>
+                        <select class="form-control form-control-sm" [(ngModel)]="pago.idCuenta">
+                            <option [ngValue]="0">-- Selecciona --</option>
+                            @for (cuenta of catalogos.cuentas; track cuenta.id) {
+                                <option [ngValue]="+cuenta.id">{{ cuenta.nombre }}</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-md-4 mb-2">
+                        <label class="small font-weight-bold">Fecha de pago <span class="text-danger">*</span></label>
+                        <input type="date" class="form-control form-control-sm" [(ngModel)]="pago.fecha">
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="col-md-4 mb-2">
+                        <label class="small font-weight-bold">Titular / Concepto <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control form-control-sm" [(ngModel)]="pago.nombreCuenta">
+                    </div>
+                    <div class="col-md-4 mb-2">
+                        <label class="small font-weight-bold">Clave de rastreo / Ref. <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control form-control-sm" [(ngModel)]="pago.referencia">
+                    </div>
+                    <div class="col-md-4 mb-2">
+                        <label class="small font-weight-bold">Voucher (opcional)</label>
+                        <app-imagen [imagen]="pago.imagen" [valor]="pago.imagen" (emitidor)="pago.imagen = $event"></app-imagen>
+                    </div>
+                </div>
+            }
+
+            <div class="row">
+                <div class="col-12 mb-2">
+                    <label class="small font-weight-bold">Observaciones (opcional)</label>
+                    <input type="text" class="form-control form-control-sm" [(ngModel)]="pago.observaciones" placeholder="Nota del pago">
+                </div>
+            </div>
+        }
+    </div>
+</div>
+
+<div class="modal-footer">
+    <button type="button" class="btn btn-secondary" [disabled]="guardando" (click)="cerrar()">Cerrar</button>
+    @if (!soloLectura && express?.estatus === 'pendiente') {
+        <button type="button" class="btn btn-success" [disabled]="guardando" (click)="submit()">
+            <i class="fas fa-save mr-1"></i> {{ guardando ? 'Registrando...' : 'Registrar Pago' }}
+        </button>
+    }
+</div>

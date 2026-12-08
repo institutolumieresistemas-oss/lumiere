@@ -1,0 +1,227 @@
+<div class="card shadow-sm border-0">
+    <div class="card-header pb-3 bg-lumiere">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+            <div class="d-flex align-items-center">
+                <div class="icon-circle bg-success text-white mr-3">
+                    <i class="fas fa-bolt"></i>
+                </div>
+                <div>
+                    <h5 class="mb-0 text-white font-weight-bold">Inscripción Express</h5>
+                    <small class="text-white-50">Registra nombre, celular y pagos inmediatos; completa la inscripción cuando tengas los demás datos</small>
+                </div>
+            </div>
+            <div class="d-flex align-items-center gap-2">
+                <span class="badge bg-warning text-dark font-weight-bold p-2 mr-2" style="font-size: 0.85rem;">
+                    {{ pendientesCount }} Pendientes
+                </span>
+                <button class="btn btn-sm btn-success shadow-sm mr-2" (click)="nuevaExpress()">
+                    <i class="fas fa-plus mr-1"></i> Nueva Inscripción Express
+                </button>
+                <button class="btn btn-sm btn-outline-light" (click)="mostrar()" title="Actualizar">
+                    <i class="fas fa-sync-alt" [class.fa-spin]="cargando"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div class="card-body p-4">
+        <!-- Filtros -->
+        <div class="row align-items-center mb-3">
+            <div class="col-md-6 mb-2 mb-md-0">
+                <div class="btn-group btn-group-sm" role="group">
+                    <button type="button"
+                        class="btn"
+                        [ngClass]="filtroEstatus === 'pendiente' ? 'btn-primary' : 'btn-outline-primary'"
+                        (click)="filtroEstatus = 'pendiente'">
+                        Pendientes ({{ pendientesCount }})
+                    </button>
+                    <button type="button"
+                        class="btn"
+                        [ngClass]="filtroEstatus === 'completada' ? 'btn-success' : 'btn-outline-success'"
+                        (click)="filtroEstatus = 'completada'">
+                        Completadas ({{ completadasCount }})
+                    </button>
+                    <button type="button"
+                        class="btn"
+                        [ngClass]="filtroEstatus === 'todas' ? 'btn-secondary' : 'btn-outline-secondary'"
+                        (click)="filtroEstatus = 'todas'">
+                        Todas ({{ registros.length }})
+                    </button>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <input type="text"
+                    class="form-control form-control-sm"
+                    [(ngModel)]="busqueda"
+                    placeholder="Buscar por nombre, celular, folio de ingreso o ficha...">
+            </div>
+        </div>
+
+        <!-- Estado vacío -->
+        @if (!cargando && registrosFiltrados.length === 0) {
+            <div class="text-center py-5">
+                <i class="fas fa-bolt fa-3x text-muted mb-3"></i>
+                <h5 class="text-dark font-weight-bold">No hay inscripciones express para mostrar</h5>
+                <p class="text-muted small">Usa el botón "Nueva Inscripción Express" para capturar un nombre, celular y su pago.</p>
+                <button class="btn btn-sm btn-success mt-2" (click)="nuevaExpress()">
+                    <i class="fas fa-plus mr-1"></i> Nueva Inscripción Express
+                </button>
+            </div>
+        }
+
+        <!-- Tabla -->
+        @if (registrosFiltrados.length > 0) {
+            <div class="table-responsive">
+                <table class="table table-hover align-middle">
+                    <thead class="bg-light">
+                        <tr>
+                            <th class="border-0">#</th>
+                            <th class="border-0">Fecha</th>
+                            <th class="border-0">Contacto</th>
+                            <th class="border-0">Celular</th>
+                            <th class="border-0">Calendario / Nivel</th>
+                            <th class="border-0">Pagos e Ingresos</th>
+                            <th class="border-0">Estatus</th>
+                            <th class="border-0 text-center">Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @for (item of registrosFiltrados; track item.id) {
+                            <tr>
+                                <td class="font-weight-bold text-muted">#{{ item.id }}</td>
+                                <td class="small text-nowrap">
+                                    <i class="far fa-clock text-muted mr-1"></i>
+                                    {{ item.created_at | date:'dd/MM/yyyy HH:mm' }}
+                                </td>
+                                <td>
+                                    <strong class="text-dark d-block">{{ item.nombre }}</strong>
+                                    <span class="badge"
+                                        [ngClass]="item.tipoContacto === 'tutor' ? 'bg-info text-white' : 'bg-secondary text-white'">
+                                        {{ item.tipoContacto === 'tutor' ? 'Padre / Tutor' : 'Alumno' }}
+                                    </span>
+                                    @if (item.observaciones) {
+                                        <small class="text-muted d-block mt-1">{{ item.observaciones }}</small>
+                                    }
+                                </td>
+                                <td class="text-nowrap">
+                                    <a [href]="'https://wa.me/52' + item.celular" target="_blank" class="text-success font-weight-bold small">
+                                        <i class="fab fa-whatsapp mr-1"></i> {{ item.celular }}
+                                    </a>
+                                </td>
+                                <td class="small">
+                                    <strong class="d-block text-dark">{{ item.calendario }}</strong>
+                                    <span class="text-muted">{{ item.nivel }} · {{ item.sucursal }}</span>
+                                </td>
+                                <td>
+                                    <strong class="text-success d-block">
+                                        ${{ generales.milesNumeros((item.totalPagado || 0).toString()) }}
+                                    </strong>
+                                    <small class="text-muted d-block">
+                                        {{ item.cantidadPagos }} {{ item.cantidadPagos === 1 ? 'pago' : 'pagos' }}
+                                    </small>
+                                    @if (item.pagos?.length > 0) {
+                                        <div class="mt-1">
+                                            @for (p of item.pagos; track p.id) {
+                                                <span class="badge bg-light text-dark border mr-1 mb-1">
+                                                    {{ p.folio || ('#' + p.idIngreso) }}
+                                                </span>
+                                            }
+                                        </div>
+                                    }
+                                </td>
+                                <td>
+                                    @if (item.estatus === 'pendiente') {
+                                        <span class="badge bg-warning text-dark px-2 py-1">Pendiente</span>
+                                    } @else if (item.estatus === 'completada') {
+                                        <span class="badge bg-success text-white px-2 py-1 d-inline-block">Completada</span>
+                                        @if (item.folioFicha) {
+                                            <small class="d-block text-primary font-weight-bold mt-1">{{ item.folioFicha }}</small>
+                                        }
+                                    } @else {
+                                        <span class="badge bg-secondary text-white px-2 py-1">{{ item.estatus }}</span>
+                                    }
+                                </td>
+                                <td class="text-center text-nowrap">
+                                    <div class="btn-group btn-group-sm" role="group">
+                                        @if (item.estatus === 'pendiente') {
+                                            <button type="button"
+                                                class="btn btn-outline-primary"
+                                                (click)="abrirPagos(item, false)"
+                                                title="Agregar pago / abono">
+                                                <i class="fas fa-dollar-sign mr-1"></i> + Pago
+                                            </button>
+                                            <button type="button"
+                                                class="btn btn-success"
+                                                (click)="iniciarCompletarInscripcion(item)"
+                                                title="Completar inscripción formal">
+                                                <i class="fas fa-user-check mr-1"></i> Completar
+                                            </button>
+                                            @if (item.cantidadPagos === 0) {
+                                                <button type="button"
+                                                    class="btn btn-outline-danger"
+                                                    (click)="eliminar(item)"
+                                                    title="Eliminar">
+                                                    <i class="fas fa-trash-alt"></i>
+                                                </button>
+                                            }
+                                        } @else {
+                                            @if (item.idFicha) {
+                                                <button type="button"
+                                                    class="btn btn-primary"
+                                                    (click)="verFicha(item.idFicha)"
+                                                    title="Ir a la ficha">
+                                                    <i class="fas fa-id-card mr-1"></i> Ver Ficha
+                                                </button>
+                                            }
+                                            <button type="button"
+                                                class="btn btn-info text-white"
+                                                (click)="abrirPagos(item, true)"
+                                                title="Ver pagos registrados">
+                                                <i class="fas fa-receipt"></i>
+                                            </button>
+                                        }
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+</div>
+
+<app-cargando *ngIf="cargando"></app-cargando>
+
+<app-modal>
+    @switch (vista) {
+        @case ('nueva') {
+            <app-modal-nueva-express
+                [catalogos]="catalogos"
+                [guardando]="guardando"
+                (guardar)="guardarNuevaExpress($event)"
+                (cancelar)="cerrarModal()">
+            </app-modal-nueva-express>
+        }
+        @case ('pago') {
+            <app-modal-pago-express
+                [express]="expressSeleccionada"
+                [catalogos]="catalogos"
+                [soloLectura]="soloLecturaPagos"
+                [guardando]="guardando"
+                (guardarPago)="guardarPagoAdicional($event)"
+                (cancelar)="cerrarModal()">
+            </app-modal-pago-express>
+        }
+        @case ('inscribir') {
+            <app-modal-inscripcion
+                [codigos]="codigos"
+                [listas]="listas"
+                [grupos]="grupos"
+                [cupos]="cupos"
+                [ficha]="fichaInscripcion"
+                (emitidor)="completarInscripcion($event)">
+            </app-modal-inscripcion>
+        }
+    }
+</app-modal>

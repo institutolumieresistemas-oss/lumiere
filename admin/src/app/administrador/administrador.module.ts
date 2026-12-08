@@ -1,5 +1,6 @@
 import { NgModule } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
 import { UiSearchModule } from '../ui-search/ui-search.module';
 import { CobroNominasComponent } from './cobro-nominas/cobro-nominas.component';
 import { CorteCajaComponent } from './corte-caja/corte-caja.component';
@@ -23,6 +24,9 @@ import { ValesGerencialesComponent } from './vales-gerenciales/vales-gerenciales
 import { ModalValeGerencialComponent } from './vales-gerenciales/modales/modal-vale-gerencial/modal-vale-gerencial.component';
 import { PreinscripcionesComponent } from './preinscripciones/preinscripciones.component';
 import { ModalDetallePreinscripcionComponent } from './preinscripciones/modales/modal-detalle-preinscripcion/modal-detalle-preinscripcion.component';
+import { InscripcionExpressComponent } from './inscripcion-express/inscripcion-express.component';
+import { ModalNuevaExpressComponent } from './inscripcion-express/modales/modal-nueva-express/modal-nueva-express.component';
+import { ModalPagoExpressComponent } from './inscripcion-express/modales/modal-pago-express/modal-pago-express.component';
 
 @NgModule({
   declarations: [
@@ -46,10 +50,14 @@ import { ModalDetallePreinscripcionComponent } from './preinscripciones/modales/
     ValesGerencialesComponent,
     ModalValeGerencialComponent,
     PreinscripcionesComponent,
-    ModalDetallePreinscripcionComponent
+    ModalDetallePreinscripcionComponent,
+    InscripcionExpressComponent,
+    ModalNuevaExpressComponent,
+    ModalPagoExpressComponent
   ],
   imports: [
     CommonModule,
+    FormsModule,
     UiSearchModule,
     DirectivosModule
   ],
@@ -63,7 +71,8 @@ import { ModalDetallePreinscripcionComponent } from './preinscripciones/modales/
     TutorDatosComponent,
     ModalInscripcionComponent,
     PreinscripcionesComponent,
-    ModalDetallePreinscripcionComponent
+    ModalDetallePreinscripcionComponent,
+    InscripcionExpressComponent
   ]  
 })
 export class AdministradorModule { }

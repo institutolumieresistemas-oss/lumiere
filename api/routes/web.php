@@ -144,4 +144,5 @@
 		include "rutas/plantillasPonderacion.php";
 		include "rutas/reactivos.php";
 		include "rutas/preinscripciones_admin.php";
+		include "rutas/inscripcionesExpress.php";
 	});

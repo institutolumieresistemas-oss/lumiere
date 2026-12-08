@@ -10,6 +10,9 @@ use App\Clases\Consultas;
 use App\Clases\Alumnos;
 use App\Clases\CRM;
 use App\Clases\Folios;
+use App\Models\InscripcionExpress;
+use Carbon\Carbon;
+use Throwable;
 
 class InscripcionesController extends BaseController
 {
@@ -36,7 +39,31 @@ class InscripcionesController extends BaseController
 
             $consultas->start();
 
+            $inscripcionExpress = null;
+            $pagosExpress = [];
+            $idInscripcionExpress = intval($request->input('idInscripcionExpress', 0));
+            if ($idInscripcionExpress > 0) {
+                $inscripcionExpress = InscripcionExpress::with('pagos')
+                    ->where('id', $idInscripcionExpress)
+                    ->where('eliminado', 0)
+                    ->lockForUpdate()
+                    ->first();
+
+                if (!$inscripcionExpress) {
+                    $consultas->rollback();
+                    return response()->json('No se encontró la inscripción express asociada', 400);
+                }
+
+                if ($inscripcionExpress->estatus !== 'pendiente') {
+                    $consultas->rollback();
+                    return response()->json('Esta inscripción express ya fue completada anteriormente', 400);
+                }
+
+                $pagosExpress = $inscripcionExpress->pagos->all();
+            }
+
             if($funciones->existeBloqueo($request['inscripcion']['idGrupo'], $request['inscripcion']['idSucursalImparticion'])){
+                $consultas->rollback();
                 return response()->json('Este grupo ha sido bloqueado en esta sucursal', 400);
             }
 
@@ -116,28 +143,46 @@ class InscripcionesController extends BaseController
                 }
             }
 
-            //Alta de abonos
-            $abonos = $request['cuenta']['abonos'];
+            //Alta de abonos (enlazando pagos previos de inscripción express sin duplicar ingresos)
+            $abonos = $request['cuenta']['abonos'] ?? [];
             $descuentos = $request['cuenta']['descuentos'] ?? [];
-            $respuesta['abonos'] = $funciones->agregarAbonos($abonos, $respuesta['ficha']->id, $request['inscripcion'], (intval($request['sucursalID']) === 1) ? $respuesta['ficha']->idSucursalImparticion : $request['sucursalID'], $request['usuarioID'], $cargos, $descuentos);
-            if(count($abonos) > 1){
-                if($respuesta['abonos'] === null){
-                    return response()->json('Error al guardar los cargos', 400);
-                }
+            $respuesta['abonos'] = $funciones->agregarAbonos(
+                $abonos,
+                $respuesta['ficha']->id,
+                $request['inscripcion'],
+                (intval($request['sucursalID']) === 1) ? $respuesta['ficha']->idSucursalImparticion : $request['sucursalID'],
+                $request['usuarioID'],
+                $cargos,
+                $descuentos,
+                $pagosExpress
+            );
+            if($respuesta['abonos'] === null){
+                $consultas->rollback();
+                return response()->json('Error al guardar los abonos', 400);
             }
 
             //Alta de descuentos
             $respuesta['descuentos'] = $funciones->agregarDescuentos($descuentos, $respuesta['ficha']->id, $request['usuarioID']);
             if(count($abonos) > 1){
                 if($respuesta['descuentos'] === null){
-                    return response()->json('Error al guardar los cargos', 400);
+                    $consultas->rollback();
+                    return response()->json('Error al guardar los descuentos', 400);
                 }
+            }
+
+            if ($inscripcionExpress) {
+                $inscripcionExpress->estatus = 'completada';
+                $inscripcionExpress->idFicha = $respuesta['ficha']->id;
+                $inscripcionExpress->completadaPor = intval($request['usuarioID'] ?? 0);
+                $inscripcionExpress->completadaEn = Carbon::now();
+                $inscripcionExpress->save();
+                $respuesta['inscripcionExpress'] = $inscripcionExpress;
             }
 
             $consultas->commit();
 
             return response()->json($respuesta, 200);
-        }catch(Exception $e){
+        }catch(Throwable $e){
             $consultas->rollback();
             return response()->json('Error de servidor', 400);
         }

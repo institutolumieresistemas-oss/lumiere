@@ -105,11 +105,17 @@ class AuditoriasController extends BaseController
 
             foreach ($ingresos as $ingreso) {
                 $abono = Alumnoabono::where('idIngreso', $ingreso->id)->first();
-                $ficha = Ficha::find($abono->idFicha);
-                $alumno = Alumno::select(
-                    DB::raw("CONCAT(nombre, ' ', apellidoPaterno, ' ', apellidoMaterno) as alumno")
-                )->find($ficha->idAlumno);
-                $ingreso->concepto = $alumno->alumno;
+                if ($abono) {
+                    $ficha = Ficha::find($abono->idFicha);
+                    if ($ficha) {
+                        $alumno = Alumno::select(
+                            DB::raw("CONCAT(nombre, ' ', apellidoPaterno, ' ', apellidoMaterno) as alumno")
+                        )->find($ficha->idAlumno);
+                        if ($alumno) {
+                            $ingreso->concepto = $alumno->alumno;
+                        }
+                    }
+                }
             }
             return response()->json($ingresos, 200);
 

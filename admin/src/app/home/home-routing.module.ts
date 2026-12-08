@@ -67,6 +67,7 @@ import { EmisionValesComponent } from '../administrador/emision-vales/emision-va
 import { IngresosAdministrativosComponent } from '../administrador/ingresos-administrativos/ingresos-administrativos.component';
 import { InscripcionesComponent } from '../administrador/inscripciones/inscripciones.component';
 import { PreinscripcionesComponent } from '../administrador/preinscripciones/preinscripciones.component';
+import { InscripcionExpressComponent } from '../administrador/inscripcion-express/inscripcion-express.component';
 import { TransferenciaSucursalesComponent } from '../administrador/transferencia-sucursales/transferencia-sucursales.component';
 import { ValesGerencialesComponent } from '../administrador/vales-gerenciales/vales-gerenciales.component';
 import { IngresosAuditoriasComponent } from '../auditorias/ingresos-auditorias/ingresos-auditorias.component';
@@ -215,6 +216,7 @@ const routes: Routes = [
     { path: 'ingresosAdministrativos', canActivate: [auntenticacionGuard], component: IngresosAdministrativosComponent},
     { path: 'inscripciones', canActivate: [auntenticacionGuard], component: InscripcionesComponent},
     { path: 'preinscripciones', canActivate: [auntenticacionGuard], component: PreinscripcionesComponent},
+    { path: 'inscripcionExpress', canActivate: [auntenticacionGuard], component: InscripcionExpressComponent},
     { path: 'recepcionTransferencias', canActivate: [auntenticacionGuard], component: TransferenciaSucursalesComponent},
     { path: 'valeGerencial', canActivate: [auntenticacionGuard], component: ValesGerencialesComponent},
     { path: 'auditoriasIngresos', canActivate: [auntenticacionGuard], component: IngresosAuditoriasComponent},

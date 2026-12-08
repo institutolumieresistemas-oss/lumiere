@@ -91,6 +91,9 @@
     <div class="row" *ngFor="let item of cuenta.abonos">
         <div class="col-sm-3">
             <app-titulo [titulo]="generales.nombre(listas.abonos, item.idConcepto)"></app-titulo>
+            <small class="badge bg-success text-white" *ngIf="item.esExpress">
+                Ya cobrado (Express{{ item.folioIngreso ? ' · ' + item.folioIngreso : '' }})
+            </small>
         </div>
         <div class="col-sm-2">
             <app-titulo [titulo]="'$' + generales.milesNumeros(item.monto)"></app-titulo>
@@ -102,7 +105,7 @@
             <app-titulo [titulo]="generales.nombre(listas.metodos, item.idMetodoPago)"></app-titulo>
         </div>
         <div class="col-sm-1">
-            <app-titulo [color]="'red'" [titulo]="'eliminar'" (click)="quitarAbono(item)" class="amo"></app-titulo>
+            <app-titulo *ngIf="!item.esExpress" [color]="'red'" [titulo]="'eliminar'" (click)="quitarAbono(item)" class="amo"></app-titulo>
         </div>
     </div>
     <div class="row text-end">

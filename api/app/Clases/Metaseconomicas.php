@@ -102,7 +102,25 @@
           where('idCalendario', '=', $calendarioID)->where('idUsuario', '=', $usuarioID)->whereRaw('mes = MONTH(NOW())')->get();
 
           foreach ($datos as $dato) {
-            $dato->ingreso = Ingreso::where('idCalendario', '=', $calendarioID)->where('idUsuario', '=', $usuarioID)->whereRaw('MONTH(created_at) = MONTH(NOW())')->sum('monto');
+            $dato->ingreso = Ingreso::leftJoin('inscripcion_express_pagos as iep', function ($join) {
+                $join->on('iep.idIngreso', '=', 'ingresos.id')
+                  ->where('iep.eliminado', '=', 0);
+              })
+              ->leftJoin('inscripciones_express as ie', function ($join) {
+                $join->on('ie.id', '=', 'iep.idInscripcionExpress')
+                  ->where('ie.eliminado', '=', 0);
+              })
+              ->where('ingresos.idCalendario', '=', $calendarioID)
+              ->where('ingresos.idUsuario', '=', $usuarioID)
+              ->where('ingresos.eliminado', '=', 0)
+              ->where('ingresos.activo', '=', 1)
+              ->where(function ($q) {
+                // Excluye pagos de inscripciones express pendientes/canceladas hasta que se completen
+                $q->whereNull('ie.id')
+                  ->orWhere('ie.estatus', '=', 'completada');
+              })
+              ->whereRaw('MONTH(COALESCE(ie.completadaEn, ingresos.created_at)) = MONTH(NOW())')
+              ->sum('ingresos.monto');
           }
           return $datos;
         } catch (Exception $e) {

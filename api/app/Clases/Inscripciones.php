@@ -50,6 +50,7 @@
 	use App\Alumnoabono;
 	use App\Alumnodescuento;
 	use App\Bloqueohorario;
+	use App\Ingreso;
 
 	use App\Clases\Alumnos;
 	use App\Clases\Folios;
@@ -416,7 +417,7 @@
 			}
 		}
 
-		function agregarAbonos($datos, $fichaID, $inscripcion, $sucursalID, $usuarioID, $cargos = [], $descuentos = []){
+		function agregarAbonos($datos, $fichaID, $inscripcion, $sucursalID, $usuarioID, $cargos = [], $descuentos = [], $pagosExpress = []){
 			try {
 				$ingresos = new Ingresos();
 				$contador = 0;
@@ -444,8 +445,15 @@
 
 				$neto = $totalCargos - $totalDescuentos;
 
+				// Sumar abonos reales (pagos previos express desde BD + nuevos abonos capturados al completar)
 				$totalAbonos = 0;
+				foreach ($pagosExpress as $pagoExpress) {
+					$totalAbonos += floatval($pagoExpress->monto ?? 0);
+				}
 				foreach ($datos as $dato) {
+					if (!empty($dato['esExpress']) || intval($dato['idIngreso'] ?? 0) > 0) {
+						continue;
+					}
 					$totalAbonos += floatval($dato['monto'] ?? 0);
 				}
 
@@ -456,7 +464,49 @@
 				$observaciones = $esCompleto ? 'Pago de inscripcion' : 'Abono';
 				$conceptoAbonoID = $esCompleto ? 2 : 1; // En conceptosabonos: 1 = Abono, 2 = Inscripcion
 
+				// 1. Enlazar pagos previos de Inscripción Express reutilizando su idIngreso (SIN duplicar ingresos)
+				foreach ($pagosExpress as $pagoExpress) {
+					$idIngresoExistente = intval($pagoExpress->idIngreso ?? 0);
+					if ($idIngresoExistente <= 0) {
+						continue;
+					}
+
+					$yaEnlazado = Alumnoabono::where('idIngreso', $idIngresoExistente)
+						->where('eliminado', 0)
+						->exists();
+					if ($yaEnlazado) {
+						continue;
+					}
+
+					$ingresoExistente = Ingreso::find($idIngresoExistente);
+					if ($ingresoExistente) {
+						$ingresoExistente->idTipo = $tipoID;
+						$ingresoExistente->concepto = $conceptoTexto;
+						$ingresoExistente->save();
+					}
+
+					$abono = Alumnoabono::create([
+						'idFicha' => $fichaID,
+						'idIngreso' => $idIngresoExistente,
+						'idUsuario' => intval($pagoExpress->idUsuario ?: $usuarioID),
+						'monto' => $pagoExpress->monto,
+						'concepto' => $conceptoTexto,
+						'idMetodoPago' => intval($pagoExpress->idMetodoPago ?: 2),
+						'idFormaPago' => intval($pagoExpress->idFormaPago ?: 1),
+						'idConcepto' => $conceptoAbonoID,
+						'activo' => 1,
+						'eliminado' => 0
+					]);
+					$contador++;
+					$abonos[] = $abono;
+				}
+
+				// 2. Registrar los pagos nuevos agregados durante la inscripción
 				foreach ($datos as $dato) {
+					if (!empty($dato['esExpress']) || intval($dato['idIngreso'] ?? 0) > 0) {
+						continue;
+					}
+
 					$folio = $folios->proximoIngreso($inscripcion['idNivel'], $inscripcion['idCalendario'], $sucursalID);
 					$ingreso = $ingresos->nuevo(
 						$conceptoTexto,
@@ -496,7 +546,7 @@
 					$abonos[] = $abono;
 				}
 				return $abonos;
-			} catch (Exception $e) {
+			} catch (\Throwable $e) {
 				return null;
 			}
 		}

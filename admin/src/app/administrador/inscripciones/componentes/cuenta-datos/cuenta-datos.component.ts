@@ -36,12 +36,17 @@ export class CuentaDatosComponent {
   constructor(public generales: GeneralesService, private servicio: InscripcionesService, private cupones: CuponesService){}
   
   ngOnInit(){
-    let cargo = {
-      idConcepto: 18,
-      concepto: 'Inscripcion a curso ' + this.generales.nombre(this.listas.cursos, this.idCurso),
-      monto: this.costoCurso
+    const yaTieneCargoInscripcion = this.cuenta.cargos.some((c: any) => Number(c.idConcepto) === 18);
+    if (!yaTieneCargoInscripcion) {
+      let cargo = {
+        idConcepto: 18,
+        concepto: 'Inscripcion a curso ' + this.generales.nombre(this.listas.cursos, this.idCurso),
+        monto: this.costoCurso
+      }
+      this.agregarCargo(cargo);
+    } else {
+      this.calcular();
     }
-    this.agregarCargo(cargo);
   }
 
   agregarCargo(dato: any): any{
@@ -133,6 +138,9 @@ export class CuentaDatosComponent {
   }
 
   quitarAbono(dato: any){
+    if (dato?.esExpress) {
+      return;
+    }
     this.cuenta.abonos = this.generales.eliminarDatoArray(this.cuenta.abonos, dato);
     this.calcular();
   }

@@ -1,0 +1,206 @@
+<div class="modal-header bg-lumiere text-white">
+    <h5 class="modal-title mb-0 text-white">
+        <i class="fas fa-bolt mr-2"></i> Nueva Inscripción Express
+    </h5>
+    <button type="button" class="close text-white" (click)="cerrar()" aria-label="Close">
+        <span aria-hidden="true">&times;</span>
+    </button>
+</div>
+
+<div class="modal-body">
+    <div class="container-fluid">
+        <!-- Datos mínimos de contacto -->
+        <h6 class="text-primary font-weight-bold mb-3">
+            <i class="fas fa-user mr-1"></i> 1. Datos de contacto y clasificación
+        </h6>
+
+        <div class="row mb-3">
+            <div class="col-sm-12">
+                <label class="small font-weight-bold text-muted d-block mb-1">¿De quién se capturan los datos?</label>
+                <div class="btn-group btn-group-sm" role="group">
+                    <button type="button"
+                        class="btn"
+                        [ngClass]="tipoContacto === 'alumno' ? 'btn-primary' : 'btn-outline-primary'"
+                        (click)="tipoContacto = 'alumno'">
+                        <i class="fas fa-user-graduate mr-1"></i> Alumno
+                    </button>
+                    <button type="button"
+                        class="btn"
+                        [ngClass]="tipoContacto === 'tutor' ? 'btn-primary' : 'btn-outline-primary'"
+                        (click)="tipoContacto = 'tutor'">
+                        <i class="fas fa-user-shield mr-1"></i> Padre o Tutor
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <div class="row">
+            <div class="col-md-6 mb-2">
+                <label class="small font-weight-bold">
+                    Nombre completo ({{ tipoContacto === 'tutor' ? 'Padre o Tutor' : 'Alumno' }}) <span class="text-danger">*</span>
+                </label>
+                <input type="text" class="form-control form-control-sm" [(ngModel)]="nombre" placeholder="Ej. Juan Pérez López">
+            </div>
+            <div class="col-md-6 mb-2">
+                <label class="small font-weight-bold">
+                    Celular <span class="text-danger">*</span>
+                </label>
+                <input type="text" class="form-control form-control-sm" [(ngModel)]="celular" placeholder="Ej. 3312345678" maxlength="20">
+            </div>
+        </div>
+
+        <div class="row">
+            <div class="col-md-4 mb-2">
+                <label class="small font-weight-bold">Calendario <span class="text-danger">*</span></label>
+                <select class="form-control form-control-sm" [(ngModel)]="idCalendario">
+                    <option [ngValue]="0">-- Selecciona --</option>
+                    @for (cal of catalogos.calendarios; track cal.id) {
+                        <option [ngValue]="+cal.id">{{ cal.nombre }}</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-4 mb-2">
+                <label class="small font-weight-bold">Nivel <span class="text-danger">*</span></label>
+                <select class="form-control form-control-sm" [(ngModel)]="idNivel">
+                    <option [ngValue]="0">-- Selecciona --</option>
+                    @for (niv of catalogos.niveles; track niv.id) {
+                        <option [ngValue]="+niv.id">{{ niv.nombre }}</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-4 mb-2">
+                <label class="small font-weight-bold">Observaciones (opcional)</label>
+                <input type="text" class="form-control form-control-sm" [(ngModel)]="observaciones" placeholder="Curso de interés, horario, etc.">
+            </div>
+        </div>
+
+        <hr>
+
+        <!-- Pagos iniciales -->
+        <div class="d-flex justify-content-between align-items-center mb-2">
+            <h6 class="text-success font-weight-bold mb-0">
+                <i class="fas fa-money-bill-wave mr-1"></i> 2. Registro de pago(s) — se cargan directo a Ingresos
+            </h6>
+            <span class="badge bg-success text-white px-2 py-1">
+                Total a registrar: ${{ generales.milesNumeros(totalAcumulado.toString()) }}
+            </span>
+        </div>
+
+        <div class="card bg-light border-0 p-3 mb-3">
+            <div class="row">
+                <div class="col-md-4 mb-2">
+                    <label class="small font-weight-bold">Forma de pago <span class="text-danger">*</span></label>
+                    <select class="form-control form-control-sm" [ngModel]="pagoActual.idFormaPago" (ngModelChange)="cambiarFormaPago($event)">
+                        <option [ngValue]="0">-- Selecciona --</option>
+                        @for (forma of catalogos.formas; track forma.id) {
+                            <option [ngValue]="+forma.id">{{ forma.nombre }}</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-4 mb-2">
+                    <label class="small font-weight-bold">Método de pago</label>
+                    <select class="form-control form-control-sm" [(ngModel)]="pagoActual.idMetodoPago">
+                        @for (metodo of catalogos.metodos; track metodo.id) {
+                            <option [ngValue]="+metodo.id">{{ metodo.nombre }}</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-4 mb-2">
+                    <label class="small font-weight-bold">Monto <span class="text-danger">*</span></label>
+                    <input type="number" step="0.01" min="0" class="form-control form-control-sm" [(ngModel)]="pagoActual.monto" placeholder="0.00">
+                </div>
+            </div>
+
+            @if (pagoActual.idFormaPago > 1) {
+                <div class="row mt-1">
+                    <div class="col-md-4 mb-2">
+                        <label class="small font-weight-bold">Banco <span class="text-danger">*</span></label>
+                        <select class="form-control form-control-sm" [(ngModel)]="pagoActual.idBanco">
+                            <option [ngValue]="0">-- Selecciona --</option>
+                            @for (banco of catalogos.bancos; track banco.id) {
+                                <option [ngValue]="+banco.id">{{ banco.nombre }}</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-md-4 mb-2">
+                        <label class="small font-weight-bold">Cuenta destino <span class="text-danger">*</span></label>
+                        <select class="form-control form-control-sm" [(ngModel)]="pagoActual.idCuenta">
+                            <option [ngValue]="0">-- Selecciona --</option>
+                            @for (cuenta of catalogos.cuentas; track cuenta.id) {
+                                <option [ngValue]="+cuenta.id">{{ cuenta.nombre }}</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-md-4 mb-2">
+                        <label class="small font-weight-bold">Fecha de pago <span class="text-danger">*</span></label>
+                        <input type="date" class="form-control form-control-sm" [(ngModel)]="pagoActual.fecha">
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="col-md-4 mb-2">
+                        <label class="small font-weight-bold">Titular / Concepto <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control form-control-sm" [(ngModel)]="pagoActual.nombreCuenta" placeholder="Nombre de quien transfiere">
+                    </div>
+                    <div class="col-md-4 mb-2">
+                        <label class="small font-weight-bold">Clave de rastreo / Ref. <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control form-control-sm" [(ngModel)]="pagoActual.referencia" placeholder="Referencia bancaria">
+                    </div>
+                    <div class="col-md-4 mb-2">
+                        <label class="small font-weight-bold">Voucher (opcional)</label>
+                        <app-imagen [imagen]="pagoActual.imagen" [valor]="pagoActual.imagen" (emitidor)="pagoActual.imagen = $event"></app-imagen>
+                    </div>
+                </div>
+            }
+
+            <div class="row mt-1 align-items-end">
+                <div class="col-md-8 mb-2">
+                    <label class="small font-weight-bold">Nota del pago (opcional)</label>
+                    <input type="text" class="form-control form-control-sm" [(ngModel)]="pagoActual.observaciones" placeholder="Ej. Apartado de lugar">
+                </div>
+                <div class="col-md-4 mb-2 text-right">
+                    <button type="button" class="btn btn-sm btn-outline-primary" (click)="agregarPagoALista()">
+                        <i class="fas fa-plus mr-1"></i> Agregar otro pago
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        @if (pagosAgregados.length > 0) {
+            <div class="table-responsive mb-3">
+                <table class="table table-sm table-bordered mb-0">
+                    <thead class="bg-light">
+                        <tr>
+                            <th>Forma</th>
+                            <th>Cuenta</th>
+                            <th>Referencia</th>
+                            <th class="text-right">Monto</th>
+                            <th class="text-center">Quitar</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @for (p of pagosAgregados; track $index) {
+                            <tr>
+                                <td>{{ nombreCatalogo(catalogos.formas, p.idFormaPago) }}</td>
+                                <td>{{ p.idFormaPago > 1 ? nombreCatalogo(catalogos.cuentas, p.idCuenta) : 'Efectivo' }}</td>
+                                <td>{{ p.referencia || '-' }}</td>
+                                <td class="text-right font-weight-bold">${{ generales.milesNumeros(p.monto.toString()) }}</td>
+                                <td class="text-center">
+                                    <button type="button" class="btn btn-xs btn-outline-danger" (click)="quitarPago($index)">
+                                        <i class="fas fa-times"></i>
+                                    </button>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+</div>
+
+<div class="modal-footer">
+    <button type="button" class="btn btn-secondary" [disabled]="guardando" (click)="cerrar()">Cancelar</button>
+    <button type="button" class="btn btn-success" [disabled]="guardando" (click)="submit()">
+        <i class="fas fa-save mr-1"></i> {{ guardando ? 'Guardando...' : 'Guardar Inscripción Express' }}
+    </button>
+</div>
