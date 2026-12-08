@@ -9,9 +9,13 @@ on:
       - '.github/workflows/deploy-api.yml'
   workflow_dispatch:
 
+concurrency:
+  group: hostinger-ssh-deploy
+  cancel-in-progress: false
+
 jobs:
   build-and-deploy-api:
-    name: Build & Deploy Lumen API (Producción)
+    name: Build & Deploy Lumen API (ProducciÃ³n)
     runs-on: ubuntu-latest
 
     defaults:
@@ -25,7 +29,7 @@ jobs:
       - name: Validate SSH Secret
         run: |
           if [ -z "${{ secrets.HOSTINGER_SSH_PASSWORD }}" ] && [ -z "${{ secrets.HOSTINGER_SSH_KEY }}" ] && [ -z "${{ secrets.SSH_PRIVATE_KEY }}" ]; then
-            echo "❌ Falta configurar el secreto HOSTINGER_SSH_PASSWORD (o HOSTINGER_SSH_KEY) en GitHub -> Settings -> Secrets and variables -> Actions."
+            echo "âŒ Falta configurar el secreto HOSTINGER_SSH_PASSWORD (o HOSTINGER_SSH_KEY) en GitHub -> Settings -> Secrets and variables -> Actions."
             exit 1
           fi
 
@@ -100,4 +104,4 @@ jobs:
 
             php artisan migrate --force 2>&1 || true
             php -r "if (function_exists('opcache_reset')) { opcache_reset(); }" || true
-            echo "✅ ¡API PHP Lumen desplegada con éxito en $TARGET!"
+            echo "âœ… Â¡API PHP Lumen desplegada con Ã©xito en $TARGET!"
