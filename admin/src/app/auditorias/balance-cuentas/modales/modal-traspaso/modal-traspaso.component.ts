@@ -39,6 +39,28 @@ export class ModalTraspasoComponent {
     return this.cuentas.filter((c: any) => String(c.id) !== String(this.cuenta?.id));
   }
 
+  get saldoDisponible(): number {
+    const saldo = Number(this.cuenta?.totalFinal ?? 0);
+    return isNaN(saldo) ? 0 : Math.round(saldo * 100) / 100;
+  }
+
+  get saldoFormateado(): string {
+    return `${this.saldoDisponible < 0 ? '-' : ''}$${this.generales.milesNumeros(String(this.saldoDisponible))}`;
+  }
+
+  get montoNumerico(): number {
+    const limpio = String(this.dato.monto ?? '').replace(/,/g, '').trim();
+    const valor = parseFloat(limpio);
+    return isNaN(valor) ? 0 : Math.round(valor * 100) / 100;
+  }
+
+  get fondosInsuficientes(): boolean {
+    if (this.montoNumerico <= 0) {
+      return false;
+    }
+    return Math.round(this.montoNumerico * 100) > Math.round(this.saldoDisponible * 100);
+  }
+
   cambiarFormaPago(idFormaPago: any) {
     this.dato.idFormaPago = idFormaPago;
     if (Number(idFormaPago) === 1 && !this.cuenta?.efectivo) {

@@ -7,6 +7,7 @@ use App\Calendario;
 use App\Cuenta;
 use App\Egreso;
 use App\Ingreso;
+use App\Sucursale;
 
 use App\Clases\Consultas;
 use Illuminate\Http\Request;
@@ -43,6 +44,13 @@ class TraspasosController extends Controller
 
             Consultas::start();
             $transaccionIniciada = true;
+
+            $errorFondos = $this->validarFondosSuficientes($datos);
+            if ($errorFondos !== null) {
+                Consultas::rollback();
+                $transaccionIniciada = false;
+                return response()->json($errorFondos, 400);
+            }
 
             $egreso = Egreso::create([
                 'concepto' => 'Traspaso',
@@ -138,6 +146,7 @@ class TraspasosController extends Controller
             }
 
             return [
+                'esEfectivo' => true,
                 'monto' => $monto,
                 'idSucursalOrigen' => $idSucursalOrigen,
                 'idSucursalDestino' => $idSucursalOrigen,
@@ -171,6 +180,7 @@ class TraspasosController extends Controller
         }
 
         return [
+            'esEfectivo' => false,
             'monto' => $monto,
             'idSucursalOrigen' => 10,
             'idSucursalDestino' => 10,
@@ -179,6 +189,49 @@ class TraspasosController extends Controller
             'idFormaPagoDestino' => $idFormaPagoDestino,
             'idCuentaDestino' => $idCuentaDestino,
         ];
+    }
+
+    /**
+     * Verifica dentro de la transacción que el origen cuente con saldo suficiente.
+     */
+    private function validarFondosSuficientes(array $datos): ?string
+    {
+        $montoCentavos = intval(round($datos['monto'] * 100));
+
+        if (!empty($datos['esEfectivo'])) {
+            $sucursalOrigen = Sucursale::where('id', $datos['idSucursalOrigen'])
+                ->where('eliminado', 0)
+                ->lockForUpdate()
+                ->first();
+
+            if (!$sucursalOrigen) {
+                return 'La sucursal origen no es válida';
+            }
+
+            $saldoDisponible = round(floatval($sucursalOrigen->total_final), 2);
+            if (intval(round($saldoDisponible * 100)) < $montoCentavos) {
+                return 'No cuentas con suficiente saldo en Efectivo para realizar este traspaso. Saldo disponible: $' . number_format($saldoDisponible, 2, '.', ',');
+            }
+
+            return null;
+        }
+
+        $cuentaOrigen = Cuenta::where('id', $datos['idCuentaOrigen'])
+            ->where('eliminado', 0)
+            ->lockForUpdate()
+            ->first();
+
+        if (!$cuentaOrigen) {
+            return 'La cuenta origen no es válida';
+        }
+
+        $saldoDisponible = round(floatval($cuentaOrigen->totalFinal), 2);
+        if (intval(round($saldoDisponible * 100)) < $montoCentavos) {
+            $nombreCuenta = trim((string) ($cuentaOrigen->nombre ?? 'origen'));
+            return 'No cuentas con fondos suficientes en la cuenta ' . $nombreCuenta . ' para realizar este traspaso. Saldo disponible: $' . number_format($saldoDisponible, 2, '.', ',');
+        }
+
+        return null;
     }
 
     /**

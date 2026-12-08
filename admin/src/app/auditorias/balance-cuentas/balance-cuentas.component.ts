@@ -69,14 +69,18 @@ export class BalanceCuentasComponent {
       return;
     }
 
+    const montoRedondeado = Math.round(montoATraspasar * 100) / 100;
+    const saldoDisponibleRaw = Number(this.seleccion?.totalFinal ?? 0);
+    const saldoDisponible = isNaN(saldoDisponibleRaw) ? 0 : Math.round(saldoDisponibleRaw * 100) / 100;
+    const saldoFormateado = `${saldoDisponible < 0 ? '-' : ''}$${this.generales.milesNumeros(String(saldoDisponible))}`;
+    const fondosInsuficientes = Math.round(saldoDisponible * 100) < Math.round(montoRedondeado * 100);
+
     const idFormaPago = Number(datos.idFormaPago || 0);
     const idCuenta = Number(datos.idCuenta || 0);
 
     if (this.seleccion.efectivo) {
-      const saldoDisponible = parseFloat(this.seleccion.totalFinal);
-
-      if (saldoDisponible < montoATraspasar) {
-        this.generales.mensajeError('Error: No cuentas con suficiente saldo en Efectivo para realizar este traspaso.');
+      if (fondosInsuficientes) {
+        this.generales.mensajeError(`Error: No cuentas con suficiente saldo en Efectivo para realizar este traspaso. Saldo disponible: ${saldoFormateado}.`);
         return;
       }
 
@@ -85,6 +89,11 @@ export class BalanceCuentasComponent {
         return;
       }
     } else {
+      if (fondosInsuficientes) {
+        this.generales.mensajeError(`Error: No cuentas con fondos suficientes en la cuenta ${this.seleccion.nombre} para realizar este traspaso. Saldo disponible: ${saldoFormateado}.`);
+        return;
+      }
+
       if (this.generales.validarEntero(idFormaPago)) {
         this.generales.mensajeError('Error: Debes seleccionar una forma de pago.');
         return;
@@ -110,7 +119,7 @@ export class BalanceCuentasComponent {
         idSucursal: this.seleccion.idSucursal ?? 10
       },
       ingreso: {
-        monto: montoATraspasar,
+        monto: montoRedondeado,
         idFormaPago: this.seleccion.efectivo ? 1 : idFormaPago,
         idCuenta: (!this.seleccion.efectivo && idFormaPago === 1) ? 0 : idCuenta
       }
