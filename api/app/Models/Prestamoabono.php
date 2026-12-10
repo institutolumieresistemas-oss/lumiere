@@ -7,6 +7,7 @@ use App\Formaspago;
 use App\Empleado;
 use App\Cuenta;
 use App\Ingreso;
+use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Model;
 
 class Prestamoabono extends Model
@@ -47,7 +48,8 @@ class Prestamoabono extends Model
         'empleado',
         'forma',
         'cuenta',
-        'ingreso'
+        'ingreso',
+        'fecha'
     ];
 
 
@@ -102,5 +104,17 @@ class Prestamoabono extends Model
     public function getIngresoAttribute()
     {
         return optional($this->RelIngreso)->folio;
+    }
+
+    public function getFechaAttribute()
+    {
+        $rawCreatedAt = $this->getRawOriginal('created_at');
+        if ($rawCreatedAt) {
+            return Carbon::parse($rawCreatedAt)->format('d-m-Y H:i');
+        }
+        if ($this->created_at) {
+            return Carbon::parse($this->created_at)->format('d-m-Y H:i');
+        }
+        return '';
     }
 }

@@ -64,4 +64,13 @@ export class DatosPDFService {
     const url = this.uri + 'boletaGrupo';
     return this.http.post(url, body, {headers: this.headers}).pipe( map(respuesta => respuesta));
   }
+
+  abonoPrestamo(abono: any) {
+    const url = this.uri + 'abonoPrestamo';
+    const headers = new HttpHeaders({
+      'Content-Type': 'application/json',
+      Authorization: 'bearer ' + localStorage.getItem('token')
+    });
+    return this.http.post(url, { abono }, { headers }).pipe(map(respuesta => respuesta));
+  }
 }

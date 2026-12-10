@@ -1,32 +1,68 @@
 <div class="card">
     <div class="card-header pb-0 bg-lumiere">
-        <div class="d-flex align-items-center">
-            <h5 class="mb-1 text-white">Prestamos</h5>
+        <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
+            <h5 class="mb-1 text-white">Préstamo {{datos?.empleado ? '— ' + datos.empleado : ''}}</h5>
+            <span class="badge prestamo-estatus" *ngIf="datos" [ngClass]="datos.estatus === 'PAGADO' ? 'estatus-pagado' : 'estatus-activo'">
+                {{datos.estatus}}
+            </span>
         </div>
     </div>
     <div class="card-body">
         <div class="container">
+            <div class="row g-2 mb-3" *ngIf="datos">
+                <div class="col-6 col-md-3">
+                    <div class="prestamo-kpi">
+                        <span class="kpi-label">Calendario</span>
+                        <span class="kpi-value">{{datos.calendario || 'N/A'}}</span>
+                    </div>
+                </div>
+                <div class="col-6 col-md-3">
+                    <div class="prestamo-kpi">
+                        <span class="kpi-label">Monto del préstamo</span>
+                        <span class="kpi-value">{{formatearMoneda(datos.monto)}}</span>
+                    </div>
+                </div>
+                <div class="col-6 col-md-3">
+                    <div class="prestamo-kpi">
+                        <span class="kpi-label">Total abonado</span>
+                        <span class="kpi-value text-success">{{formatearMoneda(datos.abonoTotal)}}</span>
+                    </div>
+                </div>
+                <div class="col-6 col-md-3">
+                    <div class="prestamo-kpi">
+                        <span class="kpi-label">Saldo restante</span>
+                        <span class="kpi-value text-primary">{{formatearMoneda(datos.saldo)}}</span>
+                    </div>
+                </div>
+            </div>
             <div class="row">
                 <div class="col-sm-4">
                     <app-input [etiqueta]="'Monto'" [valor]="abono.monto" [validacion]="'decimal'" (emitidor)="abono.monto = $event;"></app-input>
                 </div>
                 <div class="col-sm-4">
-                    <app-select [etiqueta]="'Formas de pago'" [datos]="listas.formaspagos" [dato]="abono.idFormaPago" (emitidor)="abono.idFormaPago = $event;"></app-select>
+                    <app-select [etiqueta]="'Formas de pago'" [datos]="listas.formaspagos" [dato]="abono.idFormaPago" (emitidor)="alCambiarFormaPago($event);"></app-select>
                 </div>
                 <div class="col-sm-4" *ngIf="abono.idFormaPago > 1">
                     <app-select [etiqueta]="'Cuentas'" [datos]="listas.cuentas" [dato]="abono.idCuenta" (emitidor)="abono.idCuenta = $event;"></app-select>
                 </div>
             </div>
-            <div class="row">
+            <div class="row mb-3">
                 <div class="col-sm-12">
-                    <button class="btn btn-success" (click)="agregarAbono()">Agregar abono</button>
+                    <button class="btn btn-success" (click)="agregarAbono()">
+                        <i class="fas fa-plus me-1"></i> Agregar abono e imprimir
+                    </button>
                 </div>
             </div>
             <div class="row">
                 <div class="col-sm-12">
-                    <app-datatable [configuracion]="configuracion" [datos]="abonos"></app-datatable>
+                    <app-datatable [configuracion]="configuracion" [datos]="abonos" (emitidor)="seleccion = $event;" (doble)="imprimirComprobante($event);"></app-datatable>
                 </div>
             </div>
         </div>
     </div>
 </div>
+<app-botones *ngIf="seleccion !== undefined">
+    <button class="btn btn-info" (click)="imprimirComprobante();">
+        <i class="fas fa-print me-1"></i> Imprimir comprobante
+    </button>
+</app-botones>

@@ -123,6 +123,7 @@ class Ingreso extends Model implements AuthenticatableContract, AuthorizableCont
                 WHEN (ingresos.idRubro = 1 AND ingresos.idTipo = 1) THEN 'Inscripcion'
                 WHEN (ingresos.idRubro = 1 AND ingresos.idTipo = 2) THEN 'Abono'
                 WHEN (ingresos.idRubro = 1 AND (ingresos.concepto IS NULL OR ingresos.concepto = '')) THEN 'Abono'
+                WHEN (ingresos.idTipo = 17 OR ingresos.referencia = 110) THEN COALESCE((SELECT CONCAT('Pago de préstamo - ', e_pr.nombre) FROM prestamoabonos pa_pr INNER JOIN prestamos pr_pr ON pr_pr.id = pa_pr.idPrestamo INNER JOIN empleados e_pr ON e_pr.id = pr_pr.idEmpleado WHERE pa_pr.idIngreso = ingresos.id AND pa_pr.eliminado = 0 LIMIT 1), ingresos.concepto)
                 ELSE ingresos.concepto
             END) as concepto"),
             DB::raw("COALESCE(fp.nombre, '') as forma"),
@@ -168,6 +169,7 @@ class Ingreso extends Model implements AuthenticatableContract, AuthorizableCont
                 DB::raw("(CASE 
                     WHEN (i.idRubro = 1 AND i.idTipo = 1) THEN 'Inscripcion'
                     WHEN (i.idRubro = 1 AND i.idTipo = 2) THEN 'Abono'
+                    WHEN (i.idTipo = 17 OR i.referencia = 110) THEN COALESCE((SELECT CONCAT('Pago de préstamo - ', e_pr.nombre) FROM prestamoabonos pa_pr INNER JOIN prestamos pr_pr ON pr_pr.id = pa_pr.idPrestamo INNER JOIN empleados e_pr ON e_pr.id = pr_pr.idEmpleado WHERE pa_pr.idIngreso = i.id AND pa_pr.eliminado = 0 LIMIT 1), i.concepto)
                     ELSE i.concepto
                 END) as concepto"),
                 'fp.nombre as forma',
@@ -205,6 +207,7 @@ class Ingreso extends Model implements AuthenticatableContract, AuthorizableCont
                 DB::raw("(CASE 
                     WHEN (i.idRubro = 1 AND i.idTipo = 1) THEN 'Inscripcion'
                     WHEN (i.idRubro = 1 AND i.idTipo = 2) THEN 'Abono'
+                    WHEN (i.idTipo = 17 OR i.referencia = 110) THEN COALESCE((SELECT CONCAT('Pago de préstamo - ', e_pr.nombre) FROM prestamoabonos pa_pr INNER JOIN prestamos pr_pr ON pr_pr.id = pa_pr.idPrestamo INNER JOIN empleados e_pr ON e_pr.id = pr_pr.idEmpleado WHERE pa_pr.idIngreso = i.id AND pa_pr.eliminado = 0 LIMIT 1), i.concepto)
                     ELSE i.concepto
                 END) as concepto"),
                 'fp.nombre as forma',

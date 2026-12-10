@@ -8,4 +8,5 @@
 	$router->post('pdf/corte', ['uses' => 'PDFController@corte']);
 	$router->post('pdf/boletaAlumno', ['uses' => 'PDFController@boletaAlumno']);
 	$router->post('pdf/boletaGrupo', ['uses' => 'PDFController@boletaGrupo']);
+	$router->post('pdf/abonoPrestamo', ['uses' => 'PDFController@abonoPrestamo']);
 ?>

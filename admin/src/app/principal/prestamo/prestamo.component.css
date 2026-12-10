@@ -1,0 +1,41 @@
+.prestamo-kpi {
+  background: #f5f9fe;
+  border: 1px solid #e2ecf6;
+  border-radius: 10px;
+  padding: 10px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.kpi-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #64748b;
+}
+
+.kpi-value {
+  font-size: 1rem;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.prestamo-estatus {
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.estatus-pagado {
+  background: #ecfdf5;
+  color: #059669;
+}
+
+.estatus-activo {
+  background: #eff6ff;
+  color: #016ba6;
+}

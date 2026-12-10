@@ -1841,4 +1841,231 @@ export class PdfService {
     pdf.add('Hola Mundo');
     pdf.create().open();
   }
+
+  async pdfAbonoPrestamo(abono: any) {
+    this.servicio.abonoPrestamo(abono).subscribe((respuesta: any) => {
+      const logo = this.generales.logos;
+      const pdf = new PdfMakeWrapper();
+      pdf.pageMargins([28, 22, 28, 22]);
+      pdf.pageSize('A4');
+
+      if (!respuesta.activo) {
+        pdf.watermark(new Txt('CANCELADO').color('#DC2626').bold().end);
+      }
+
+      const formatoMoneda = (valor: any) => '$' + this.generales.milesNumeros(String(valor ?? 0));
+      const estatus = String(respuesta.estatus || 'ACTIVO').toUpperCase();
+      const colorEstatus = estatus === 'PAGADO' ? '#059669' : (estatus === 'CANCELADO' ? '#DC2626' : '#016BA6');
+      const bgEstatus = estatus === 'PAGADO' ? '#ECFDF5' : (estatus === 'CANCELADO' ? '#FEF2F2' : '#EFF6FF');
+
+      const layoutRejilla = {
+        hLineWidth: () => 0.6,
+        vLineWidth: () => 0.6,
+        hLineColor: () => '#E2E8F0',
+        vLineColor: () => '#E2E8F0',
+        paddingLeft: () => 7,
+        paddingRight: () => 7,
+        paddingTop: () => 4,
+        paddingBottom: () => 4
+      };
+
+      const layoutTablaFinanciera = {
+        hLineWidth: (i: number, node: any) => (i === 0 || i === 1 || i === node.table.body.length) ? 0.8 : 0.5,
+        vLineWidth: () => 0,
+        hLineColor: (i: number) => i <= 1 ? '#016BA6' : '#E2E8F0',
+        paddingLeft: () => 8,
+        paddingRight: () => 8,
+        paddingTop: () => 4,
+        paddingBottom: () => 4
+      };
+
+      const construirTanto = (etiquetaCopia: string) => ({
+        stack: [
+          {
+            columns: [
+              {
+                width: '24%',
+                stack: [
+                  { image: logo, width: 72, height: 22 },
+                  { text: 'Instituto Lumière · SIGA', fontSize: 7, color: '#64748B', margin: [0, 3, 0, 0] }
+                ]
+              },
+              {
+                width: '48%',
+                alignment: 'center',
+                stack: [
+                  { text: 'COMPROBANTE DE ABONO A PRÉSTAMO', fontSize: 10.5, bold: true, color: '#016BA6', margin: [0, 2, 0, 2] },
+                  { text: etiquetaCopia, fontSize: 7.5, bold: true, color: '#64748B' }
+                ]
+              },
+              {
+                width: '28%',
+                alignment: 'right',
+                stack: [
+                  {
+                    table: {
+                      widths: ['*'],
+                      body: [[{
+                        text: 'FOLIO: ' + String(respuesta.folio || ''),
+                        fontSize: 8,
+                        bold: true,
+                        color: '#FFFFFF',
+                        fillColor: '#016BA6',
+                        alignment: 'center',
+                        margin: [4, 2, 4, 2]
+                      }]]
+                    },
+                    layout: 'noBorders'
+                  },
+                  { text: String(respuesta.plantel || ''), fontSize: 7.5, bold: true, color: '#0F172A', margin: [0, 3, 0, 0] },
+                  { text: `${respuesta.fecha || ''} · ${respuesta.hora || ''}`, fontSize: 7.5, color: '#475569' }
+                ]
+              }
+            ]
+          },
+          {
+            canvas: [{ type: 'line', x1: 0, y1: 0, x2: 539, y2: 0, lineWidth: 1.5, lineColor: '#016BA6' }],
+            margin: [0, 6, 0, 7]
+          },
+          {
+            table: {
+              widths: ['36%', '24%', '22%', '18%'],
+              body: [
+                [
+                  {
+                    colSpan: 2,
+                    stack: [
+                      { text: 'COLABORADOR (TITULAR DEL PRÉSTAMO)', fontSize: 6.5, bold: true, color: '#64748B' },
+                      { text: String(respuesta.empleado || 'Sin especificar'), fontSize: 9, bold: true, color: '#0F172A', margin: [0, 1, 0, 0] }
+                    ]
+                  },
+                  {},
+                  {
+                    stack: [
+                      { text: 'CALENDARIO', fontSize: 6.5, bold: true, color: '#64748B' },
+                      { text: String(respuesta.calendario || 'N/A'), fontSize: 8.5, bold: true, color: '#0F172A', margin: [0, 1, 0, 0] }
+                    ]
+                  },
+                  {
+                    fillColor: bgEstatus,
+                    alignment: 'center',
+                    stack: [
+                      { text: 'ESTATUS', fontSize: 6.5, bold: true, color: '#64748B' },
+                      { text: estatus, fontSize: 8.5, bold: true, color: colorEstatus, margin: [0, 1, 0, 0] }
+                    ]
+                  }
+                ],
+                [
+                  {
+                    stack: [
+                      { text: 'ATENDIÓ / RECIBIÓ', fontSize: 6.5, bold: true, color: '#64748B' },
+                      { text: String(respuesta.atendio || 'Administrativo'), fontSize: 8, bold: true, color: '#0F172A', margin: [0, 1, 0, 0] }
+                    ]
+                  },
+                  {
+                    stack: [
+                      { text: 'FORMA DE PAGO', fontSize: 6.5, bold: true, color: '#64748B' },
+                      { text: String(respuesta.forma || 'N/A'), fontSize: 8, bold: true, color: '#0F172A', margin: [0, 1, 0, 0] }
+                    ]
+                  },
+                  {
+                    stack: [
+                      { text: 'CUENTA', fontSize: 6.5, bold: true, color: '#64748B' },
+                      { text: String(respuesta.cuenta || 'Efectivo'), fontSize: 8, bold: true, color: '#0F172A', margin: [0, 1, 0, 0] }
+                    ]
+                  },
+                  {
+                    stack: [
+                      { text: 'PRÉSTAMO / PAGO', fontSize: 6.5, bold: true, color: '#64748B' },
+                      { text: `#${respuesta.idPrestamo} · Abono #${respuesta.numeroAbono || 1}`, fontSize: 8, bold: true, color: '#0F172A', margin: [0, 1, 0, 0] }
+                    ]
+                  }
+                ]
+              ]
+            },
+            layout: layoutRejilla
+          },
+          {
+            margin: [0, 7, 0, 6],
+            table: {
+              widths: ['68%', '32%'],
+              body: [
+                [
+                  { text: 'RESUMEN DEL PRÉSTAMO Y ABONO', fontSize: 7.5, bold: true, color: '#FFFFFF', fillColor: '#016BA6' },
+                  { text: 'IMPORTE', fontSize: 7.5, bold: true, color: '#FFFFFF', fillColor: '#016BA6', alignment: 'right' }
+                ],
+                [
+                  { text: 'Monto original del préstamo', fontSize: 8, color: '#334155', fillColor: '#F8FAFC' },
+                  { text: formatoMoneda(respuesta.montoPrestamo), fontSize: 8, bold: true, color: '#0F172A', fillColor: '#F8FAFC', alignment: 'right' }
+                ],
+                [
+                  { text: 'Saldo anterior (antes de este abono)', fontSize: 8, color: '#334155' },
+                  { text: formatoMoneda(respuesta.saldoAnterior), fontSize: 8, bold: true, color: '#0F172A', alignment: 'right' }
+                ],
+                [
+                  { text: `Abono recibido en esta exhibición (Abono #${respuesta.numeroAbono || 1})`, fontSize: 8.5, bold: true, color: '#016BA6', fillColor: '#EFF6FF' },
+                  { text: formatoMoneda(respuesta.montoAbono), fontSize: 9.5, bold: true, color: '#016BA6', fillColor: '#EFF6FF', alignment: 'right' }
+                ],
+                [
+                  { text: 'Total abonado acumulado a la fecha', fontSize: 8, color: '#334155', fillColor: '#F8FAFC' },
+                  { text: formatoMoneda(respuesta.totalAbonado), fontSize: 8, bold: true, color: '#059669', fillColor: '#F8FAFC', alignment: 'right' }
+                ],
+                [
+                  { text: 'SALDO RESTANTE POR CUBRIR', fontSize: 8.5, bold: true, color: '#0F172A' },
+                  { text: formatoMoneda(respuesta.saldoRestante), fontSize: 9, bold: true, color: '#0F172A', alignment: 'right' }
+                ]
+              ]
+            },
+            layout: layoutTablaFinanciera
+          },
+          {
+            text: 'El presente comprobante acredita la recepción del abono indicado a cuenta del préstamo registrado en el sistema SIGA. Conserve este documento para cualquier aclaración.',
+            fontSize: 7,
+            italics: true,
+            color: '#64748B',
+            alignment: 'center',
+            margin: [0, 2, 0, 24]
+          },
+          {
+            columns: [
+              {
+                width: '45%',
+                alignment: 'center',
+                stack: [
+                  { canvas: [{ type: 'line', x1: 15, y1: 0, x2: 215, y2: 0, lineWidth: 0.7, lineColor: '#475569' }] },
+                  { text: 'FIRMA DE QUIEN RECIBE', fontSize: 7, bold: true, color: '#0F172A', margin: [0, 4, 0, 1] },
+                  { text: String(respuesta.atendio || ''), fontSize: 7, color: '#64748B' }
+                ]
+              },
+              { width: '10%', text: '' },
+              {
+                width: '45%',
+                alignment: 'center',
+                stack: [
+                  { canvas: [{ type: 'line', x1: 15, y1: 0, x2: 215, y2: 0, lineWidth: 0.7, lineColor: '#475569' }] },
+                  { text: 'FIRMA DEL COLABORADOR', fontSize: 7, bold: true, color: '#0F172A', margin: [0, 4, 0, 1] },
+                  { text: String(respuesta.empleado || ''), fontSize: 7, color: '#64748B' }
+                ]
+              }
+            ]
+          }
+        ]
+      });
+
+      pdf.add(construirTanto('ORIGINAL — ADMINISTRACIÓN'));
+      pdf.add({
+        text: this.generales.tijeras,
+        fontSize: 7,
+        color: '#94A3B8',
+        alignment: 'center',
+        margin: [0, 14, 0, 14]
+      });
+      pdf.add(construirTanto('COPIA — COLABORADOR'));
+
+      pdf.create().open();
+    },
+    error => {
+      this.generales.interpretarError(error);
+    });
+  }
 }

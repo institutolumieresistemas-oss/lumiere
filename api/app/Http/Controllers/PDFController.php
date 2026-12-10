@@ -44,6 +44,7 @@ use App\Percepcione;
 use App\Deduccione;
 use App\Egreso;
 use App\Cupone;
+use App\Models\Prestamoabono;
 use Carbon\Carbon;
 use App\Clases\Balances;
 use App\Clases\Generales;
@@ -302,6 +303,7 @@ class PDFController extends BaseController
                 DB::raw("(CASE 
                     WHEN (ingresos.idRubro = 1 AND ingresos.idTipo = 1) THEN 'Inscripcion'
                     WHEN (ingresos.idRubro = 1 AND ingresos.idTipo = 2) THEN 'Abono'
+                    WHEN (ingresos.idTipo = 17 OR ingresos.referencia = 110) THEN COALESCE((SELECT CONCAT('Pago de préstamo - ', e_pr.nombre) FROM prestamoabonos pa_pr INNER JOIN prestamos pr_pr ON pr_pr.id = pa_pr.idPrestamo INNER JOIN empleados e_pr ON e_pr.id = pr_pr.idEmpleado WHERE pa_pr.idIngreso = ingresos.id AND pa_pr.eliminado = 0 LIMIT 1), ingresos.concepto)
                     ELSE ingresos.concepto
                 END) AS concepto"),
                 'ingresos.monto',
@@ -583,6 +585,94 @@ class PDFController extends BaseController
             return response()->json($respuesta, 200);
         } catch (\Throwable $e) {
             return response()->json('Error en el servidor: ' . $e->getMessage(), 400);
+        }
+    }
+
+    function abonoPrestamo(Request $request){
+        try {
+            $abono = Prestamoabono::with([
+                'RelPrestamo.RelEmpleado',
+                'RelPrestamo.RelCalendario',
+                'RelPrestamo.RelEgreso',
+                'RelFormaPago',
+                'RelCuenta',
+                'RelUsuario',
+                'RelIngreso'
+            ])->find($request['abono']);
+
+            if (!$abono || !$abono->RelPrestamo) {
+                return response()->json('Abono de préstamo no encontrado', 404);
+            }
+
+            $prestamo = $abono->RelPrestamo;
+            $ingreso = $abono->RelIngreso;
+
+            $sucursal = null;
+            if ($ingreso && $ingreso->idSucursal) {
+                $sucursal = Sucursale::find($ingreso->idSucursal);
+            } elseif (!empty($request['sucursalID'])) {
+                $sucursal = Sucursale::find($request['sucursalID']);
+            }
+
+            $empleadoTitular = trim((string) optional($prestamo->RelEmpleado)->nombre);
+            if ($empleadoTitular === '') {
+                $empleadoTitular = 'Sin especificar';
+            }
+
+            $atendio = trim((string) ($abono->empleado ?: optional($abono->RelUsuario)->usuario));
+            if ($atendio === '') {
+                $atendio = 'Administrativo';
+            }
+
+            $montoPrestamo = floatval($prestamo->monto);
+            $montoAbono = floatval($abono->monto);
+
+            $abonadoAntes = floatval(
+                Prestamoabono::where('idPrestamo', $prestamo->id)
+                    ->where('eliminado', 0)
+                    ->where('id', '<', $abono->id)
+                    ->sum('monto')
+            );
+
+            $numeroAbono = Prestamoabono::where('idPrestamo', $prestamo->id)
+                ->where('eliminado', 0)
+                ->where('id', '<=', $abono->id)
+                ->count();
+
+            $saldoAnterior = round(max(0, $montoPrestamo - $abonadoAntes), 2);
+            $totalAbonado = round($abonadoAntes + $montoAbono, 2);
+            $saldoRestante = round(max(0, $montoPrestamo - $totalAbonado), 2);
+
+            $rawFecha = $abono->getRawOriginal('created_at');
+            $carbonFecha = $rawFecha ? Carbon::parse($rawFecha) : Carbon::now();
+
+            $activo = (intval($abono->eliminado) === 0) && (!$ingreso || intval($ingreso->activo) === 1);
+            $estatus = !$activo ? 'CANCELADO' : ($saldoRestante <= 0 ? 'PAGADO' : 'ACTIVO');
+
+            return response()->json([
+                'idAbono' => $abono->id,
+                'idPrestamo' => $prestamo->id,
+                'numeroAbono' => $numeroAbono,
+                'folio' => ($ingreso && $ingreso->folio) ? $ingreso->folio : ('PR-' . $prestamo->id . '-' . $abono->id),
+                'folioEgreso' => optional($prestamo->RelEgreso)->folio ?: ('#' . $prestamo->id),
+                'plantel' => optional($sucursal)->nombre ?: 'Instituto Lumière',
+                'calendario' => optional($prestamo->RelCalendario)->nombre ?: 'N/A',
+                'fecha' => $carbonFecha->format('d/m/Y'),
+                'hora' => $carbonFecha->format('H:i') . ' hrs.',
+                'empleado' => $empleadoTitular,
+                'atendio' => $atendio,
+                'forma' => optional($abono->RelFormaPago)->nombre ?: 'N/A',
+                'cuenta' => optional($abono->RelCuenta)->nombre ?: 'Efectivo',
+                'montoPrestamo' => $montoPrestamo,
+                'saldoAnterior' => $saldoAnterior,
+                'montoAbono' => $montoAbono,
+                'totalAbonado' => $totalAbonado,
+                'saldoRestante' => $saldoRestante,
+                'estatus' => $estatus,
+                'activo' => $activo
+            ], 200);
+        } catch (\Throwable $e) {
+            return response()->json('Error al generar comprobante de abono a préstamo', 400);
         }
     }
 }

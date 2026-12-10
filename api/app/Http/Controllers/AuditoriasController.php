@@ -9,6 +9,7 @@ use App\Ingreso;
 use App\Alumnoabono;
 use App\Ficha;
 use App\Alumno;
+use App\Models\Prestamoabono;
 
 class AuditoriasController extends BaseController
 {
@@ -114,6 +115,15 @@ class AuditoriasController extends BaseController
                         if ($alumno) {
                             $ingreso->concepto = $alumno->alumno;
                         }
+                    }
+                } else {
+                    $abonoPrestamo = Prestamoabono::with('RelPrestamo.RelEmpleado')
+                        ->where('idIngreso', $ingreso->id)
+                        ->where('eliminado', 0)
+                        ->first();
+                    $nombreEmpleado = trim((string) optional(optional($abonoPrestamo)->RelPrestamo)->empleado);
+                    if ($nombreEmpleado !== '') {
+                        $ingreso->concepto = 'Pago de préstamo - ' . $nombreEmpleado;
                     }
                 }
             }

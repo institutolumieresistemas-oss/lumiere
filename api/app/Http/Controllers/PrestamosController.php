@@ -94,11 +94,22 @@ class PrestamosController extends Controller
             $consultas = new Consultas();
             $consultas->start();
 
+            $prestamo = Prestamo::with('RelEmpleado')->find($request['id']);
+            if (!$prestamo) {
+                $consultas->rollback();
+                return response()->json('Préstamo no encontrado', 404);
+            }
+
+            $nombreEmpleado = trim((string) optional($prestamo->RelEmpleado)->nombre);
+            $conceptoIngreso = $nombreEmpleado !== ''
+                ? 'Pago de préstamo - ' . $nombreEmpleado
+                : 'Pago de préstamo';
+
             // Generamos el Ingreso base para el abono del préstamo
             $ingreso = Ingreso::create([
-                'concepto' => 'Prestamo',
+                'concepto' => $conceptoIngreso,
                 'monto' => $request['monto'],
-                'observaciones' => '',
+                'observaciones' => $nombreEmpleado !== '' ? ('Abono a préstamo de ' . $nombreEmpleado) : '',
                 'idRubro' => 2,
                 'idTipo' => 17,
                 'idSucursal' => $request['sucursalID'],

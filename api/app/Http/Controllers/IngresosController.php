@@ -175,6 +175,7 @@ class IngresosController extends BaseController
                             WHEN(ingresos.idRubro = 1 AND ingresos.idTipo = 1) THEN 'Inscripcion'
                             WHEN(ingresos.idRubro = 1 AND ingresos.idTipo = 2) THEN 'Abono'
                             WHEN(ingresos.idRubro = 2 AND ingresos.idTipo = 3) THEN vales.folio
+                            WHEN(ingresos.idTipo = 17 OR ingresos.referencia = 110) THEN COALESCE((SELECT CONCAT('Pago de préstamo - ', e_pr.nombre) FROM prestamoabonos pa_pr INNER JOIN prestamos pr_pr ON pr_pr.id = pa_pr.idPrestamo INNER JOIN empleados e_pr ON e_pr.id = pr_pr.idEmpleado WHERE pa_pr.idIngreso = ingresos.id AND pa_pr.eliminado = 0 LIMIT 1), ingresos.concepto)
                             ELSE ingresos.concepto
                             END) AS concepto"),
                         'formaspagos.nombre as forma',

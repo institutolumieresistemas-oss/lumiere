@@ -484,6 +484,7 @@
 						 (CASE 
 							WHEN (i.idRubro = 1 AND i.idTipo = 1) THEN 'Inscripcion'
 							WHEN (i.idRubro = 1 AND i.idTipo = 2) THEN 'Abono'
+							WHEN (i.idTipo = 17 OR i.referencia = 110) THEN COALESCE((SELECT CONCAT('Pago de préstamo - ', e_pr.nombre) FROM prestamoabonos pa_pr INNER JOIN prestamos pr_pr ON pr_pr.id = pa_pr.idPrestamo INNER JOIN empleados e_pr ON e_pr.id = pr_pr.idEmpleado WHERE pa_pr.idIngreso = i.id AND pa_pr.eliminado = 0 LIMIT 1), i.concepto)
 							ELSE i.concepto
 						  END) AS concepto,
 						 fp.nombre AS forma, 
@@ -508,6 +509,7 @@
 						 (CASE 
 							WHEN (i.idRubro = 1 AND i.idTipo = 1) THEN 'Inscripcion'
 							WHEN (i.idRubro = 1 AND i.idTipo = 2) THEN 'Abono'
+							WHEN (i.idTipo = 17 OR i.referencia = 110) THEN COALESCE((SELECT CONCAT('Pago de préstamo - ', e_pr.nombre) FROM prestamoabonos pa_pr INNER JOIN prestamos pr_pr ON pr_pr.id = pa_pr.idPrestamo INNER JOIN empleados e_pr ON e_pr.id = pr_pr.idEmpleado WHERE pa_pr.idIngreso = i.id AND pa_pr.eliminado = 0 LIMIT 1), i.concepto)
 							ELSE i.concepto
 						  END) AS concepto,
 						 fp.nombre AS forma, 
