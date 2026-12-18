@@ -23,6 +23,7 @@ export class ModalNuevaExpressComponent implements OnInit {
   @Input() catalogos: any = {
     calendarios: [],
     niveles: [],
+    sucursales: [],
     formas: [],
     metodos: [],
     bancos: [],
@@ -37,6 +38,7 @@ export class ModalNuevaExpressComponent implements OnInit {
   tipoContacto: 'alumno' | 'tutor' = 'alumno';
   idCalendario = 0;
   idNivel = 0;
+  idSucursal = 0;
   observaciones = '';
 
   pagosAgregados: PagoExpressForm[] = [];
@@ -54,6 +56,18 @@ export class ModalNuevaExpressComponent implements OnInit {
 
     if (this.catalogos?.niveles?.length === 1) {
       this.idNivel = Number(this.catalogos.niveles[0].id);
+    }
+
+    const sucSesion = Number(localStorage.getItem('sucursal') || 0);
+    if (
+      sucSesion > 0 &&
+      sucSesion !== 1 &&
+      sucSesion !== 10 &&
+      this.catalogos?.sucursales?.some((s: any) => Number(s.id) === sucSesion)
+    ) {
+      this.idSucursal = sucSesion;
+    } else if (this.catalogos?.sucursales?.length === 1) {
+      this.idSucursal = Number(this.catalogos.sucursales[0].id);
     }
   }
 
@@ -170,6 +184,10 @@ export class ModalNuevaExpressComponent implements OnInit {
       this.generales.mensajeError('Selecciona un nivel.');
       return;
     }
+    if (Number(this.idSucursal) <= 0 || Number(this.idSucursal) === 1 || Number(this.idSucursal) === 10) {
+      this.generales.mensajeError('Selecciona una sucursal.');
+      return;
+    }
 
     const pagosFinales: PagoExpressForm[] = [...this.pagosAgregados];
     const tieneMontoActual = String(this.pagoActual.monto ?? '').trim() !== '';
@@ -187,6 +205,7 @@ export class ModalNuevaExpressComponent implements OnInit {
       tipoContacto: this.tipoContacto,
       idCalendario: Number(this.idCalendario),
       idNivel: Number(this.idNivel),
+      idSucursal: Number(this.idSucursal),
       observaciones: this.observaciones.trim(),
       pagos: pagosFinales.map(p => ({
         ...p,

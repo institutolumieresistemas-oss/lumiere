@@ -36,6 +36,17 @@ export class CuentaDatosComponent {
   constructor(public generales: GeneralesService, private servicio: InscripcionesService, private cupones: CuponesService){}
   
   ngOnInit(){
+    if (!this.cuenta) {
+      this.cuenta = {
+        cargos: new Array(),
+        abonos: new Array(),
+        descuentos: new Array()
+      };
+    }
+    this.cuenta.cargos = Array.isArray(this.cuenta.cargos) ? this.cuenta.cargos : [];
+    this.cuenta.abonos = Array.isArray(this.cuenta.abonos) ? this.cuenta.abonos : [];
+    this.cuenta.descuentos = Array.isArray(this.cuenta.descuentos) ? this.cuenta.descuentos : [];
+
     const yaTieneCargoInscripcion = this.cuenta.cargos.some((c: any) => Number(c.idConcepto) === 18);
     if (!yaTieneCargoInscripcion) {
       let cargo = {

@@ -146,11 +146,28 @@ class InscripcionesController extends BaseController
             //Alta de abonos (enlazando pagos previos de inscripción express sin duplicar ingresos)
             $abonos = $request['cuenta']['abonos'] ?? [];
             $descuentos = $request['cuenta']['descuentos'] ?? [];
+            $sucursalAbonos = intval($request['sucursalID'] ?? 0);
+            if (in_array($sucursalAbonos, [0, 1, 10], true)) {
+                $idSucInscripcion = intval($respuesta['ficha']->idSucursalInscripcion ?? 0);
+                $idSucImparticion = intval($respuesta['ficha']->idSucursalImparticion ?? 0);
+                if ($idSucInscripcion > 0 && !in_array($idSucInscripcion, [1, 10], true)) {
+                    $sucursalAbonos = $idSucInscripcion;
+                } elseif (
+                    $inscripcionExpress &&
+                    intval($inscripcionExpress->idSucursal) > 0 &&
+                    !in_array(intval($inscripcionExpress->idSucursal), [1, 10], true)
+                ) {
+                    $sucursalAbonos = intval($inscripcionExpress->idSucursal);
+                } else {
+                    $sucursalAbonos = $idSucImparticion;
+                }
+            }
+
             $respuesta['abonos'] = $funciones->agregarAbonos(
                 $abonos,
                 $respuesta['ficha']->id,
                 $request['inscripcion'],
-                (intval($request['sucursalID']) === 1) ? $respuesta['ficha']->idSucursalImparticion : $request['sucursalID'],
+                $sucursalAbonos,
                 $request['usuarioID'],
                 $cargos,
                 $descuentos,
@@ -173,6 +190,13 @@ class InscripcionesController extends BaseController
             if ($inscripcionExpress) {
                 $inscripcionExpress->estatus = 'completada';
                 $inscripcionExpress->idFicha = $respuesta['ficha']->id;
+                if (
+                    in_array(intval($inscripcionExpress->idSucursal), [0, 1, 10], true) &&
+                    $sucursalAbonos > 0 &&
+                    !in_array($sucursalAbonos, [1, 10], true)
+                ) {
+                    $inscripcionExpress->idSucursal = $sucursalAbonos;
+                }
                 $inscripcionExpress->completadaPor = intval($request['usuarioID'] ?? 0);
                 $inscripcionExpress->completadaEn = Carbon::now();
                 $inscripcionExpress->save();

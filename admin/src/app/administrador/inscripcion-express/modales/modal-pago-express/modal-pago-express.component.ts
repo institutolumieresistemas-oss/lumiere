@@ -1,4 +1,4 @@
-import { Component, EventEmitter, Input, Output } from '@angular/core';
+import { Component, EventEmitter, Input, OnChanges, Output, SimpleChanges } from '@angular/core';
 import { GeneralesService } from '../../../../servicios/generales.service';
 import { PagoExpressForm } from '../modal-nueva-express/modal-nueva-express.component';
 
@@ -7,9 +7,10 @@ import { PagoExpressForm } from '../modal-nueva-express/modal-nueva-express.comp
   templateUrl: './modal-pago-express.component.html',
   styleUrl: './modal-pago-express.component.css'
 })
-export class ModalPagoExpressComponent {
+export class ModalPagoExpressComponent implements OnChanges {
   @Input() express: any = null;
   @Input() catalogos: any = {
+    sucursales: [],
     formas: [],
     metodos: [],
     bancos: [],
@@ -20,9 +21,22 @@ export class ModalPagoExpressComponent {
   @Output() guardarPago = new EventEmitter<any>();
   @Output() cancelar = new EventEmitter<void>();
 
+  idSucursal = 0;
   pago: PagoExpressForm = this.crearPagoVacio();
 
   constructor(public generales: GeneralesService) {}
+
+  ngOnChanges(changes: SimpleChanges): void {
+    if (changes['express']) {
+      const suc = Number(this.express?.idSucursal || 0);
+      this.idSucursal = suc > 0 && suc !== 1 && suc !== 10 ? suc : 0;
+    }
+  }
+
+  get requiereSeleccionarSucursal(): boolean {
+    const suc = Number(this.express?.idSucursal || 0);
+    return suc <= 0 || suc === 1 || suc === 10;
+  }
 
   crearPagoVacio(): PagoExpressForm {
     return {
@@ -85,8 +99,17 @@ export class ModalPagoExpressComponent {
       }
     }
 
+    const sucursalFinal = this.requiereSeleccionarSucursal
+      ? Number(this.idSucursal || 0)
+      : Number(this.express?.idSucursal || 0);
+    if (sucursalFinal <= 0 || sucursalFinal === 1 || sucursalFinal === 10) {
+      this.generales.mensajeError('Selecciona una sucursal válida para registrar el pago.');
+      return;
+    }
+
     this.guardarPago.emit({
       idInscripcionExpress: Number(this.express.id),
+      idSucursal: sucursalFinal,
       pago: {
         ...this.pago,
         monto,

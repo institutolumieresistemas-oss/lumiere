@@ -16,6 +16,7 @@ export class InscripcionExpressComponent implements OnInit {
   catalogos: any = {
     calendarios: [],
     niveles: [],
+    sucursales: [],
     formas: [],
     metodos: [],
     bancos: [],
@@ -297,8 +298,10 @@ export class InscripcionExpressComponent implements OnInit {
 
     ficha.inscripcion.idCalendario = Number(item.idCalendario || 0);
     ficha.inscripcion.idNivel = Number(item.idNivel || 0);
-    ficha.inscripcion.idSucursalInscripcion = Number(item.idSucursal || 0);
-    ficha.inscripcion.idSucursalImparticion = Number(item.idSucursal || 0);
+    const idSucursalExpress = Number(item.idSucursal || 0);
+    const sucursalValida = idSucursalExpress > 0 && idSucursalExpress !== 1 && idSucursalExpress !== 10 ? idSucursalExpress : 0;
+    ficha.inscripcion.idSucursalInscripcion = sucursalValida;
+    ficha.inscripcion.idSucursalImparticion = sucursalValida;
     ficha.inscripcion.observaciones = `Inscripción Express #${item.id}${item.observaciones ? ' - ' + item.observaciones : ''}`;
 
     // Precargar pagos ya cobrados (marcados con esExpress: true para que se enlacen sin duplicar ingresos)

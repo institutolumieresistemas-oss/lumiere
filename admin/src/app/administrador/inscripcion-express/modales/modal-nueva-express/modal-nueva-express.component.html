@@ -69,6 +69,18 @@
                 </select>
             </div>
             <div class="col-md-4 mb-2">
+                <label class="small font-weight-bold">Sucursal <span class="text-danger">*</span></label>
+                <select class="form-control form-control-sm" [(ngModel)]="idSucursal">
+                    <option [ngValue]="0">-- Selecciona --</option>
+                    @for (suc of catalogos.sucursales; track suc.id) {
+                        <option [ngValue]="+suc.id">{{ suc.nombre }}</option>
+                    }
+                </select>
+            </div>
+        </div>
+
+        <div class="row">
+            <div class="col-12 mb-2">
                 <label class="small font-weight-bold">Observaciones (opcional)</label>
                 <input type="text" class="form-control form-control-sm" [(ngModel)]="observaciones" placeholder="Curso de interés, horario, etc.">
             </div>

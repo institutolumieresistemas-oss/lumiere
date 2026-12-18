@@ -53,7 +53,7 @@ export class InscripcionDatosComponent {
   horarios: any;
   sucursales: any;
   readonly sucursalLS = Number(localStorage.getItem('sucursal'));
-  readonly esSucursalCentral = this.sucursalLS === 1;
+  readonly esSucursalCentral = this.sucursalLS === 1 || this.sucursalLS === 10;
   reservacion = {
     cupo: 0,
     inscritos: 0,
@@ -88,6 +88,9 @@ export class InscripcionDatosComponent {
   emitirSiguiente(){
     if (!this.esSucursalCentral) {
       this.datos.idSucursalInscripcion = this.sucursalLS;
+    } else if (!this.datos.idSucursalInscripcion || Number(this.datos.idSucursalInscripcion) <= 0) {
+      this.generales.mensajeError('No se ha seleccionado una sucursal de inscripcion');
+      return;
     }
     this.siguiente.emit(this.datos);
   }
@@ -215,8 +218,10 @@ export class InscripcionDatosComponent {
       idHorario: this.datos.idHorario,
     }
     let grupo = this.generales.registroSeleccionado(this.grupos, busqueda);
-    this.datos.idGrupo = grupo.id;
-    this.datos.precio = grupo.precio;
+    if (grupo) {
+      this.datos.idGrupo = grupo.id;
+      this.datos.precio = grupo.precio;
+    }
   }
 
   traerCupo(){

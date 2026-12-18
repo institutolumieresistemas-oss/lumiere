@@ -482,6 +482,21 @@
 					if ($ingresoExistente) {
 						$ingresoExistente->idTipo = $tipoID;
 						$ingresoExistente->concepto = $conceptoTexto;
+						if (
+							in_array(intval($ingresoExistente->idSucursal), [0, 1, 10], true) &&
+							intval($sucursalID) > 0 &&
+							!in_array(intval($sucursalID), [1, 10], true)
+						) {
+							$ingresoExistente->idSucursal = intval($sucursalID);
+							$nuevoFolio = $folios->proximoIngreso(
+								intval($ingresoExistente->idNivel ?: $inscripcion['idNivel']),
+								intval($ingresoExistente->idCalendario ?: $inscripcion['idCalendario']),
+								intval($sucursalID)
+							);
+							if ($nuevoFolio) {
+								$ingresoExistente->folio = $nuevoFolio;
+							}
+						}
 						$ingresoExistente->save();
 					}
 

@@ -26,6 +26,7 @@ class InscripcionesExpressController extends Controller
     {
         try {
             $sucursalID = intval($request->input('sucursalID', 0));
+            $usuarioID = intval($request->input('usuarioID', 0));
             $estatus = trim((string) $request->input('estatus', ''));
 
             $query = InscripcionExpress::with(['pagos.ingreso'])
@@ -33,9 +34,14 @@ class InscripcionesExpressController extends Controller
                 ->orderByRaw("CASE WHEN estatus = 'pendiente' THEN 0 ELSE 1 END")
                 ->orderBy('id', 'desc');
 
-            // Si no es Dirección/Corporativo (id 1 o 10), mostrar las de su sucursal
+            // Si no es Dirección/Corporativo (id 1 o 10), mostrar las de su sucursal o las creadas por el usuario
             if ($sucursalID > 0 && !in_array($sucursalID, [1, 10], true)) {
-                $query->where('idSucursal', $sucursalID);
+                $query->where(function ($q) use ($sucursalID, $usuarioID) {
+                    $q->where('idSucursal', $sucursalID);
+                    if ($usuarioID > 0) {
+                        $q->orWhere('idUsuario', $usuarioID);
+                    }
+                });
             }
 
             if ($estatus !== '' && in_array($estatus, ['pendiente', 'completada', 'cancelada'], true)) {
@@ -125,6 +131,11 @@ class InscripcionesExpressController extends Controller
             $catalogos = [
                 'calendarios' => Calendario::where('eliminado', 0)->where('activo', 1)->orderBy('id', 'desc')->get(),
                 'niveles' => Nivele::where('eliminado', 0)->where('activo', 1)->get(),
+                'sucursales' => Sucursale::where('eliminado', 0)
+                    ->where('activo', 1)
+                    ->whereNotIn('id', [1, 10])
+                    ->orderBy('nombre', 'asc')
+                    ->get(),
                 'formas' => Formaspago::where('eliminado', 0)->where('activo', 1)->get(),
                 'metodos' => Metodospago::where('eliminado', 0)->where('activo', 1)->get(),
                 'bancos' => Banco::where('eliminado', 0)->where('activo', 1)->get(),
@@ -160,7 +171,13 @@ class InscripcionesExpressController extends Controller
 
             $idCalendario = intval($request->input('idCalendario') ?: $request->input('calendarioID', 0));
             $idNivel = intval($request->input('idNivel', 0));
-            $idSucursal = intval($request->input('idSucursal') ?: $request->input('sucursalID', 0));
+            $idSucursal = intval($request->input('idSucursal', 0));
+            if ($idSucursal <= 0) {
+                $sucursalSesion = intval($request->input('sucursalID', 0));
+                if ($sucursalSesion > 0 && !in_array($sucursalSesion, [1, 10], true)) {
+                    $idSucursal = $sucursalSesion;
+                }
+            }
             $usuarioID = intval($request->input('usuarioID', 0));
             if ($usuarioID <= 0) {
                 $usuarioID = intval(auth()->id() ?? 0);
@@ -172,8 +189,12 @@ class InscripcionesExpressController extends Controller
             if ($idNivel <= 0 || !Nivele::where('id', $idNivel)->where('eliminado', 0)->exists()) {
                 return response()->json('Debes seleccionar un nivel válido', 400);
             }
-            if ($idSucursal <= 0) {
-                $idSucursal = 1;
+            if (
+                $idSucursal <= 0 ||
+                in_array($idSucursal, [1, 10], true) ||
+                !Sucursale::where('id', $idSucursal)->where('eliminado', 0)->where('activo', 1)->exists()
+            ) {
+                return response()->json('Debes seleccionar una sucursal válida (no Corporativo/Dirección)', 400);
             }
 
             $pagosReq = $request->input('pagos', []);
@@ -273,9 +294,23 @@ class InscripcionesExpressController extends Controller
                 return response()->json('Esta inscripción express ya fue completada o cancelada', 400);
             }
 
-            $idSucursal = intval($request->input('sucursalID', 0));
-            if ($idSucursal <= 0) {
-                $idSucursal = intval($express->idSucursal ?: 1);
+            $idSucursal = intval($express->idSucursal ?: 0);
+            $idSucursalReq = intval($request->input('idSucursal', 0));
+            if ($idSucursalReq > 0 && !in_array($idSucursalReq, [1, 10], true)) {
+                $idSucursal = $idSucursalReq;
+                if (in_array(intval($express->idSucursal), [0, 1, 10], true)) {
+                    $express->idSucursal = $idSucursal;
+                    $express->save();
+                }
+            }
+            if (
+                $idSucursal <= 0 ||
+                in_array($idSucursal, [1, 10], true) ||
+                !Sucursale::where('id', $idSucursal)->where('eliminado', 0)->where('activo', 1)->exists()
+            ) {
+                Consultas::rollback();
+                $transaccionIniciada = false;
+                return response()->json('Debes seleccionar una sucursal válida para registrar el pago', 400);
             }
 
             $creado = $this->registrarPagoConIngreso($express, $pagoValidado, $idSucursal, $usuarioID);
