@@ -103,6 +103,9 @@
                         </div>
 
                         <div class="col-lg-4 col-md-4 text-md-end mt-3 mt-md-0" *ngIf="empleadoSeleccionado">
+                            <button class="btn btn-outline-warning text-dark me-2" *ngIf="puedeResetear" (click)="modalResetSaldo()" title="Definir saldo pendiente a una fecha de corte">
+                                <i class="fas fa-sync-alt me-1"></i> Reset / Corte
+                            </button>
                             <button class="btn btn-success" (click)="modalNuevaSolicitud()">
                                 <i class="fas fa-plus-circle me-1"></i> Nueva Solicitud
                             </button>
@@ -154,20 +157,24 @@
                                 <span class="text-primary fs-6">{{ balanceEmpleado.periodoActual.finLegible }}</span>
                             </span>
                             <small class="text-muted">
-                                Antigüedad cumplida en este periodo: <strong>{{ balanceEmpleado.aniosCumplidos }} {{ balanceEmpleado.aniosCumplidos === 1 ? 'año' : 'años' }}</strong>
-                                • Próxima renovación de vacaciones: <strong>{{ balanceEmpleado.periodoActual.proximaRenovacion }}</strong>
+                                Antigüedad cumplida: <strong>{{ balanceEmpleado.aniosCumplidos }} {{ balanceEmpleado.aniosCumplidos === 1 ? 'año' : 'años' }}</strong>
+                                • Tabulador LFT: <strong>{{ balanceEmpleado.periodoActual.diasTabulador }} días/año</strong>
+                                • Próxima renovación: <strong>{{ balanceEmpleado.periodoActual.proximaRenovacion }}</strong>
                             </small>
                         </div>
-                        <div class="mt-2 mt-md-0">
+                        <div class="mt-2 mt-md-0 d-flex flex-wrap gap-2 align-items-center">
+                            <span class="badge bg-warning text-dark p-2" *ngIf="balanceEmpleado.tieneCorte" [title]="balanceEmpleado.corte?.observaciones || ''">
+                                <i class="fas fa-cut me-1"></i>Corte al {{ balanceEmpleado.corte?.fechaCorteLegible }}: {{ balanceEmpleado.corte?.diasPendientes }} días
+                            </span>
                             <span class="badge bg-info text-white p-2">
                                 <i class="fas fa-sync-alt me-1"></i>Renovación cada {{ empleadoSeleccionado.fechaIngreso ? (empleadoSeleccionado.fechaIngreso.split('-')[2] + '/' + empleadoSeleccionado.fechaIngreso.split('-')[1]) : 'año' }}
                             </span>
                         </div>
                     </div>
 
-                    <!-- 4 TARJETAS DE DÍAS: CORRESPONDIENTES, A FAVOR ANTERIORES, TOMADOS Y DISPONIBLES (ALTO CONTRASTE) -->
+                    <!-- 4 TARJETAS DE DÍAS (MODO CON CORTE VS SIN CORTE) -->
                     <div class="row g-3 text-center mb-3">
-                        <div class="col-md-3 col-sm-6">
+                        <div class="col-md-3 col-sm-6" *ngIf="!balanceEmpleado.tieneCorte">
                             <div class="p-3 border rounded h-100 text-center" style="background-color: #ffffff; border: 2px solid #0d6efd !important;">
                                 <span class="text-dark d-block small fw-bold text-uppercase">Días por Antigüedad (Año Actual):</span>
                                 <h3 class="mb-0 fw-bold my-1 text-primary">{{ balanceEmpleado.periodoActual?.diasTabulador || 0 }}</h3>
@@ -175,7 +182,15 @@
                             </div>
                         </div>
 
-                        <div class="col-md-3 col-sm-6">
+                        <div class="col-md-3 col-sm-6" *ngIf="balanceEmpleado.tieneCorte">
+                            <div class="p-3 border rounded h-100 text-center" style="background-color: #ffffff; border: 2px solid #0d6efd !important;">
+                                <span class="text-dark d-block small fw-bold text-uppercase">Saldo Base (Corte {{ balanceEmpleado.corte?.fechaCorteStr }}):</span>
+                                <h3 class="mb-0 fw-bold my-1 text-primary">{{ balanceEmpleado.corte?.diasPendientes || 0 }}</h3>
+                                <small class="text-muted d-block">{{ balanceEmpleado.corte?.observaciones || 'Reset de saldo RH' }}</small>
+                            </div>
+                        </div>
+
+                        <div class="col-md-3 col-sm-6" *ngIf="!balanceEmpleado.tieneCorte">
                             <div class="p-3 border rounded h-100 position-relative text-center" style="background-color: #ffffff; border: 2px solid #198754 !important;">
                                 <span class="text-dark d-block small fw-bold text-uppercase">
                                     <i class="fas fa-plus-circle text-success me-1"></i>Días a Favor (Años Anteriores):
@@ -185,13 +200,23 @@
                             </div>
                         </div>
 
+                        <div class="col-md-3 col-sm-6" *ngIf="balanceEmpleado.tieneCorte">
+                            <div class="p-3 border rounded h-100 position-relative text-center" style="background-color: #ffffff; border: 2px solid #198754 !important;">
+                                <span class="text-dark d-block small fw-bold text-uppercase">
+                                    <i class="fas fa-plus-circle text-success me-1"></i>Generados Post-Corte:
+                                </span>
+                                <h3 class="mb-0 fw-bold my-1 text-success">+{{ balanceEmpleado.diasGeneradosPostCorte || 0 }}</h3>
+                                <small class="text-muted d-block">Aniversarios cumplidos después del corte</small>
+                            </div>
+                        </div>
+
                         <div class="col-md-3 col-sm-6">
                             <div class="p-3 border rounded h-100 text-center" style="background-color: #ffffff; border: 2px solid #ffc107 !important;">
                                 <span class="text-dark d-block small fw-bold text-uppercase">
-                                    <i class="fas fa-minus-circle text-warning me-1"></i>Días Tomados en este Periodo:
+                                    <i class="fas fa-minus-circle text-warning me-1"></i>{{ balanceEmpleado.tieneCorte ? 'Tomados desde el Corte:' : 'Días Tomados en este Periodo:' }}
                                 </span>
                                 <h3 class="mb-0 fw-bold my-1 text-danger">-{{ balanceEmpleado.periodoActual?.diasTomados || 0 }}</h3>
-                                <small class="text-muted d-block">{{ balanceEmpleado.periodoActual?.solicitudes?.length || 0 }} solicitud(es) registradas</small>
+                                <small class="text-muted d-block">{{ balanceEmpleado.periodoActual?.solicitudes?.length || 0 }} solicitud(es) válidas</small>
                             </div>
                         </div>
 
@@ -207,16 +232,19 @@
                     </div>
 
                     <!-- SELECTOR DE FILTRO DE SOLICITUDES: PERIODO ACTUAL VS TODOS LOS PERIODOS -->
-                    <div class="d-flex justify-content-between align-items-center pt-2 border-top">
+                    <div class="d-flex justify-content-between align-items-center pt-2 border-top flex-wrap gap-2">
                         <div class="btn-group btn-group-sm" role="group">
                             <button type="button" class="btn" [class.btn-primary]="filtroPeriodo === 'actual'" [class.btn-outline-primary]="filtroPeriodo !== 'actual'" (click)="cambiarFiltroPeriodo('actual')">
-                                <i class="fas fa-calendar-day me-1"></i> Solicitudes del Año Actual ({{ balanceEmpleado.solicitudesActuales?.length || 0 }})
+                                <i class="fas fa-calendar-day me-1"></i> {{ balanceEmpleado.tieneCorte ? 'Solicitudes desde el Corte' : 'Solicitudes del Año Actual' }} ({{ balanceEmpleado.solicitudesActuales?.length || 0 }})
                             </button>
                             <button type="button" class="btn" [class.btn-primary]="filtroPeriodo === 'todos'" [class.btn-outline-primary]="filtroPeriodo !== 'todos'" (click)="cambiarFiltroPeriodo('todos')">
                                 <i class="fas fa-history me-1"></i> Histórico Completo de este Empleado
                             </button>
                         </div>
                         <div>
+                            <button class="btn btn-sm btn-warning text-dark me-2" *ngIf="puedeResetear" (click)="modalResetSaldo()">
+                                <i class="fas fa-sync-alt me-1"></i> Reset / Corte de Saldo
+                            </button>
                             <button class="btn btn-sm btn-success me-2" (click)="modalNuevaSolicitud()">
                                 <i class="fas fa-plus-circle me-1"></i> Nueva Solicitud
                             </button>
@@ -385,7 +413,10 @@
                             <div class="col-md-3" *ngIf="balanceEmpleado && balanceEmpleado.fechaIngreso === formSolicitud.empleadoObj.fechaIngreso">
                                 <span class="text-muted d-block small">Saldo Total Disponible:</span>
                                 <span class="badge bg-success fs-6">{{ balanceEmpleado.diasDisponibles }} días</span>
-                                <small class="text-dark fw-bold d-block small mt-1" *ngIf="balanceEmpleado.diasPendientesAnteriores > 0">
+                                <small class="text-dark fw-bold d-block small mt-1" *ngIf="balanceEmpleado.tieneCorte">
+                                    (Corte al {{ balanceEmpleado.corte?.fechaCorteStr }})
+                                </small>
+                                <small class="text-dark fw-bold d-block small mt-1" *ngIf="!balanceEmpleado.tieneCorte && balanceEmpleado.diasPendientesAnteriores > 0">
                                     (+{{ balanceEmpleado.diasPendientesAnteriores }} días a favor acumulados)
                                 </small>
                             </div>
@@ -518,6 +549,105 @@
                 <i class="fas fa-save me-1"></i> Guardar e Imprimir Solicitud
             </button>
             <button class="btn btn-danger" (click)="generales.cerrarModal()">Cancelar</button>
+        </div>
+    </div>
+
+    <!-- MODAL RESET / CORTE DE SALDO (SOLO ACCESO RH) -->
+    <div *ngSwitchCase="'reset'">
+        <div class="modal-header bg-warning text-dark">
+            <h5 class="modal-title text-dark fw-bold">
+                <i class="fas fa-sync-alt me-2"></i>Reset / Corte de Saldo de Vacaciones
+            </h5>
+        </div>
+        <div class="modal-body" *ngIf="empleadoSeleccionado">
+            <div class="p-3 mb-3 border rounded bg-light d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <div>
+                    <strong class="text-dark d-block fs-6">{{ empleadoSeleccionado.nombre }}</strong>
+                    <small class="text-muted">
+                        {{ empleadoSeleccionado.puesto || 'Sin puesto' }}
+                        <span *ngIf="empleadoSeleccionado.sucursal"> • {{ empleadoSeleccionado.sucursal }}</span>
+                    </small>
+                </div>
+                <span class="badge bg-primary p-2">
+                    Saldo actual en sistema: {{ balanceEmpleado?.diasDisponibles || 0 }} días
+                </span>
+            </div>
+
+            <div class="alert alert-info py-2 small mb-3">
+                <i class="fas fa-info-circle me-1"></i>
+                A partir de la <strong>Fecha de Corte</strong>, SIGA tomará como saldo base los <strong>Días Pendientes</strong> capturados aquí, sumará automáticamente los aniversarios laborales cumplidos después de esa fecha y solo descontará solicitudes posteriores al corte.
+            </div>
+
+            <div class="row g-3 mb-3">
+                <div class="col-md-4">
+                    <label class="form-label fw-bold">Fecha de Corte <span class="text-danger">*</span></label>
+                    <input type="date" class="form-control" [(ngModel)]="formReset.fechaCorte" (change)="actualizarPreviewReset()">
+                    <small class="text-muted">Fecha del reset o fin de último periodo cuadrado.</small>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label fw-bold">Días Pendientes al Corte <span class="text-danger">*</span></label>
+                    <input type="number" min="0" class="form-control" [(ngModel)]="formReset.diasPendientes" (input)="actualizarPreviewReset()">
+                    <small class="text-muted">Días reales disponibles en esa fecha.</small>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label fw-bold">Fecha de Ingreso (Opcional)</label>
+                    <input type="date" class="form-control" [(ngModel)]="formReset.fechaIngreso" (change)="actualizarPreviewReset()">
+                    <small class="text-muted">Edítala solo si está mal en el expediente.</small>
+                </div>
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label fw-bold">Observaciones / Motivo del Reset</label>
+                <textarea class="form-control" rows="2" [(ngModel)]="formReset.observaciones" placeholder="Ej. Corte inicial desde Excel (Periodo 5), ajuste manual RH..."></textarea>
+            </div>
+
+            <!-- VISTA PREVIA DEL SALDO RESULTANTE HOY -->
+            <div class="alert alert-success py-2 mb-3" *ngIf="previewResetBalance">
+                <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+                    <div>
+                        <strong class="d-block"><i class="fas fa-calculator me-1"></i>Vista previa del saldo HOY con este corte:</strong>
+                        <small class="text-dark">
+                            Base corte: <strong>{{ previewResetBalance.corte?.diasPendientes }}d</strong>
+                            + Aniversarios post-corte: <strong>{{ previewResetBalance.diasGeneradosPostCorte }}d</strong>
+                            − Tomados post-corte: <strong>{{ previewResetBalance.periodoActual?.diasTomados || 0 }}d</strong>
+                        </small>
+                    </div>
+                    <span class="badge bg-success fs-6 px-3 py-2">{{ previewResetBalance.diasDisponibles }} DÍAS DISPONIBLES</span>
+                </div>
+            </div>
+
+            <!-- HISTORIAL DE CORTES PREVIOS -->
+            <div class="mt-3" *ngIf="cortesEmpleado.length > 0">
+                <label class="fw-bold small text-muted text-uppercase mb-1">
+                    <i class="fas fa-history me-1"></i>Historial de Resets / Cortes de este Empleado:
+                </label>
+                <div class="table-responsive" style="max-height: 150px; overflow-y: auto;">
+                    <table class="table table-sm table-bordered mb-0 small">
+                        <thead class="bg-light">
+                            <tr>
+                                <th>Fecha Corte</th>
+                                <th>Días Base</th>
+                                <th>Realizado Por</th>
+                                <th>Observaciones</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr *ngFor="let c of cortesEmpleado">
+                                <td class="fw-bold">{{ c.fechaCorte }}</td>
+                                <td><span class="badge bg-secondary">{{ c.diasPendientes }} d</span></td>
+                                <td>{{ c.realizadoPor || 'Sistema' }}</td>
+                                <td>{{ c.observaciones || '-' }}</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+        <div class="modal-footer">
+            <button class="btn btn-warning text-dark fw-bold" (click)="guardarResetSaldo()">
+                <i class="fas fa-save me-1"></i> Aplicar Reset de Saldo
+            </button>
+            <button class="btn btn-secondary" (click)="generales.cerrarModal()">Cancelar</button>
         </div>
     </div>
 

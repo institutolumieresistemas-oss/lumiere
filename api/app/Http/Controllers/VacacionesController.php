@@ -3,10 +3,13 @@
 namespace App\Http\Controllers;
 
 use App\Vacacion;
+use App\VacacionCorte;
 use App\Empleado;
+use App\Modulospermiso;
 use App\Clases\Listas;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Database\Schema\Blueprint;
 use Exception;
@@ -30,6 +33,57 @@ class VacacionesController extends Controller
             }
         } catch (\Throwable $e) {
             // Ignorar si ya existen o no hay permisos ddl
+        }
+
+        try {
+            if (!Schema::hasTable('vacaciones_cortes')) {
+                Schema::create('vacaciones_cortes', function (Blueprint $table) {
+                    $table->id();
+                    $table->unsignedBigInteger('idEmpleado')->index();
+                    $table->date('fechaCorte');
+                    $table->integer('diasPendientes')->default(0);
+                    $table->text('observaciones')->nullable();
+                    $table->unsignedBigInteger('idUsuario')->nullable();
+                    $table->string('realizadoPor')->nullable();
+                    $table->boolean('activo')->default(1);
+                    $table->boolean('eliminado')->default(0);
+                    $table->timestamps();
+                });
+            }
+        } catch (\Throwable $e) {
+            // Ignorar si ya existe o no hay permisos ddl
+        }
+    }
+
+    /**
+     * Verifica si el usuario autenticado tiene acceso al módulo de Recursos Humanos.
+     */
+    private function tieneAccesoRH($user = null)
+    {
+        try {
+            $user = $user ?: Auth::user();
+            if (!$user) {
+                return false;
+            }
+            $idTipoUsuario = intval($user->idTipoUsuario ?? 0);
+            if ($idTipoUsuario === 1) {
+                return true;
+            }
+            if ($idTipoUsuario <= 0) {
+                return false;
+            }
+
+            return Modulospermiso::join('modulos', 'modulospermisos.idModulo', '=', 'modulos.id')
+                ->where('modulospermisos.idTipoUsuario', '=', $idTipoUsuario)
+                ->where(function ($q) {
+                    $q->where('modulos.identificador', '=', 'recursos')
+                      ->orWhere('modulos.id', '=', 4);
+                })
+                ->where('modulos.eliminado', '=', 0)
+                ->where('modulos.activo', '=', 1)
+                ->exists();
+        } catch (\Throwable $e) {
+            return false;
         }
     }
 
@@ -74,6 +128,26 @@ class VacacionesController extends Controller
                 ->where('empleados.activo', 1)
                 ->orderBy('empleados.nombre', 'asc')
                 ->get();
+
+            $cortes = VacacionCorte::where('eliminado', 0)
+                ->where('activo', 1)
+                ->orderBy('fechaCorte', 'desc')
+                ->orderBy('id', 'desc')
+                ->get();
+
+            $ultimosCortes = [];
+            foreach ($cortes as $corte) {
+                if (!isset($ultimosCortes[$corte->idEmpleado])) {
+                    $ultimosCortes[$corte->idEmpleado] = $corte;
+                }
+            }
+
+            foreach ($datos['empleados'] as $emp) {
+                $emp->ultimoCorte = $ultimosCortes[$emp->id] ?? null;
+            }
+
+            $datos['cortes'] = $cortes;
+            $datos['puedeResetear'] = $this->tieneAccesoRH(Auth::user());
 
             return response()->json($datos, 200);
         } catch (Exception $e) {
@@ -334,6 +408,78 @@ class VacacionesController extends Controller
             }
 
             return response()->json(['ok' => true], 200);
+        } catch (Exception $e) {
+            return response()->json($e->getMessage(), 400);
+        }
+    }
+
+    /**
+     * Registra un corte/reset de vacaciones a una fecha específica (solo usuarios con acceso a RH).
+     */
+    public function reset(Request $request)
+    {
+        try {
+            $this->asegurarColumnas();
+
+            $user = Auth::user();
+            if (!$this->tieneAccesoRH($user)) {
+                return response()->json('Solo usuarios con acceso al módulo de Recursos Humanos pueden realizar un reset de vacaciones.', 403);
+            }
+
+            $idEmpleado = intval($request->input('idEmpleado', 0));
+            $fechaCorte = trim((string) $request->input('fechaCorte', ''));
+            $diasPendientes = $request->input('diasPendientes');
+            $observaciones = trim((string) $request->input('observaciones', ''));
+            $fechaIngresoNueva = trim((string) $request->input('fechaIngreso', ''));
+
+            if ($idEmpleado <= 0 || empty($fechaCorte) || $diasPendientes === null || $diasPendientes === '') {
+                return response()->json('Debe proporcionar el empleado, la fecha de corte y los días pendientes.', 400);
+            }
+
+            if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $fechaCorte)) {
+                return response()->json('Formato de fecha de corte inválido (use AAAA-MM-DD).', 400);
+            }
+
+            $diasPendientesInt = intval($diasPendientes);
+            if ($diasPendientesInt < 0) {
+                return response()->json('Los días pendientes del reset no pueden ser negativos.', 400);
+            }
+
+            $empleado = Empleado::find($idEmpleado);
+            if (!$empleado) {
+                return response()->json('Empleado no encontrado.', 404);
+            }
+
+            if (!empty($fechaIngresoNueva)) {
+                if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $fechaIngresoNueva)) {
+                    return response()->json('Formato de fecha de ingreso inválido (use AAAA-MM-DD).', 400);
+                }
+                $empleado->fechaIngreso = $fechaIngresoNueva;
+                $empleado->save();
+            }
+
+            $realizadoPor = trim((string) $request->input('realizadoPor', ''));
+            if (empty($realizadoPor) && $user) {
+                $empUsuario = !empty($user->idEmpleado) ? Empleado::find($user->idEmpleado) : null;
+                $realizadoPor = $empUsuario ? $empUsuario->nombre : ($user->usuario ?? '');
+            }
+
+            $corte = VacacionCorte::create([
+                'idEmpleado'     => $idEmpleado,
+                'fechaCorte'     => $fechaCorte,
+                'diasPendientes' => $diasPendientesInt,
+                'observaciones'  => $observaciones,
+                'idUsuario'      => $user ? $user->id : null,
+                'realizadoPor'   => $realizadoPor,
+                'activo'         => 1,
+                'eliminado'      => 0,
+            ]);
+
+            return response()->json([
+                'ok' => true,
+                'corte' => $corte,
+                'fechaIngreso' => $empleado->fechaIngreso
+            ], 200);
         } catch (Exception $e) {
             return response()->json($e->getMessage(), 400);
         }

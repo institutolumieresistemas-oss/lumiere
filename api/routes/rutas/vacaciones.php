@@ -5,4 +5,5 @@
 	$router->post('vacaciones/cambiar-estatus', ['uses' => 'VacacionesController@cambiarEstatus']);
 	$router->get('vacaciones/notificaciones', ['uses' => 'VacacionesController@notificaciones']);
 	$router->post('vacaciones/marcar-leida', ['uses' => 'VacacionesController@marcarLeida']);
+	$router->post('vacaciones/reset', ['uses' => 'VacacionesController@reset']);
 ?>

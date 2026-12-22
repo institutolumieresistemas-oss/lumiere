@@ -34,6 +34,9 @@ export class VacacionesComponent implements OnInit {
   datos: any[] = [];
   datosMostrados: any[] = [];
   empleados: any[] = [];
+  cortes: any[] = [];
+  cortesEmpleado: any[] = [];
+  puedeResetear = false;
   tabulador: any[] = [];
   cargando = false;
   seleccion: any;
@@ -41,6 +44,15 @@ export class VacacionesComponent implements OnInit {
   vistaActual: 'solicitudes' | 'tabulador' = 'solicitudes';
   idEmpleadoLogueado: any = null;
   solicitudTraslapada: any = null;
+
+  // Formulario Reset / Corte de Vacaciones (solo acceso RH)
+  formReset = {
+    fechaCorte: '',
+    diasPendientes: 0,
+    fechaIngreso: '',
+    observaciones: ''
+  };
+  previewResetBalance: any = null;
 
   // Empleado Seleccionado y Balance
   empleadoSeleccionado: any = null;
@@ -116,6 +128,8 @@ export class VacacionesComponent implements OnInit {
         this.cargando = false;
         this.datos = respuesta.datos || [];
         this.empleados = respuesta.empleados || [];
+        this.cortes = respuesta.cortes || [];
+        this.puedeResetear = !!respuesta.puedeResetear;
         this.empleadosFiltrados = [...this.empleados];
         this.jefesFiltrados = [...this.empleados];
 
@@ -244,17 +258,114 @@ export class VacacionesComponent implements OnInit {
   calcularBalanceEmpleado() {
     if (!this.empleadoSeleccionado) {
       this.balanceEmpleado = null;
+      this.cortesEmpleado = [];
       this.actualizarDatosMostrados();
       return;
     }
 
     const solicitudesEmpleado = this.datos.filter(d => d.idEmpleado == this.empleadoSeleccionado.id);
+    this.cortesEmpleado = this.cortes.filter(c => c.idEmpleado == this.empleadoSeleccionado.id);
+    const ultimoCorte = this.cortesEmpleado.length > 0
+      ? this.cortesEmpleado[0]
+      : (this.empleadoSeleccionado.ultimoCorte || null);
+
     this.balanceEmpleado = this.vacacionesService.calcularBalanceCompleto(
       this.empleadoSeleccionado.fechaIngreso,
-      solicitudesEmpleado
+      solicitudesEmpleado,
+      ultimoCorte
     );
 
     this.actualizarDatosMostrados();
+  }
+
+  // --- MODAL RESET / CORTE DE SALDO (SOLO ACCESO RH) ---
+
+  modalResetSaldo() {
+    if (!this.empleadoSeleccionado || !this.puedeResetear) {
+      return;
+    }
+    const ultimoCorte = this.cortesEmpleado.length > 0
+      ? this.cortesEmpleado[0]
+      : (this.empleadoSeleccionado.ultimoCorte || null);
+
+    this.formReset = {
+      fechaCorte: this.generales.hoy(),
+      diasPendientes: this.balanceEmpleado ? this.balanceEmpleado.diasDisponibles : (ultimoCorte ? ultimoCorte.diasPendientes : 0),
+      fechaIngreso: this.empleadoSeleccionado.fechaIngreso || '',
+      observaciones: ''
+    };
+    this.actualizarPreviewReset();
+    this.vistaModal = 'reset';
+    this.generales.abrirModal();
+  }
+
+  actualizarPreviewReset() {
+    if (!this.empleadoSeleccionado || !this.formReset.fechaCorte) {
+      this.previewResetBalance = null;
+      return;
+    }
+    const solicitudesEmpleado = this.datos.filter(d => d.idEmpleado == this.empleadoSeleccionado.id);
+    const fechaIng = this.formReset.fechaIngreso || this.empleadoSeleccionado.fechaIngreso;
+    this.previewResetBalance = this.vacacionesService.calcularBalanceCompleto(
+      fechaIng,
+      solicitudesEmpleado,
+      {
+        fechaCorte: this.formReset.fechaCorte,
+        diasPendientes: Number(this.formReset.diasPendientes) || 0,
+        observaciones: this.formReset.observaciones
+      }
+    );
+  }
+
+  guardarResetSaldo() {
+    if (!this.empleadoSeleccionado || !this.puedeResetear) {
+      return;
+    }
+    if (!this.formReset.fechaCorte) {
+      this.generales.mensajeError('Debe seleccionar la fecha de corte del reset.');
+      return;
+    }
+    const dias = Number(this.formReset.diasPendientes);
+    if (isNaN(dias) || dias < 0) {
+      this.generales.mensajeError('Los días pendientes deben ser un número mayor o igual a 0.');
+      return;
+    }
+
+    const payload: any = {
+      idEmpleado: this.empleadoSeleccionado.id,
+      fechaCorte: this.formReset.fechaCorte,
+      diasPendientes: Math.floor(dias),
+      observaciones: this.formReset.observaciones || ''
+    };
+    if (this.formReset.fechaIngreso && this.formReset.fechaIngreso !== this.empleadoSeleccionado.fechaIngreso) {
+      payload.fechaIngreso = this.formReset.fechaIngreso;
+    }
+
+    this.cargando = true;
+    this.vacacionesService.reset(payload).subscribe(
+      (resp: any) => {
+        this.cargando = false;
+        this.generales.mensajeCorrecto('Reset de saldo de vacaciones guardado correctamente.');
+        if (resp && resp.corte) {
+          this.cortes = [resp.corte, ...this.cortes];
+          this.empleadoSeleccionado.ultimoCorte = resp.corte;
+        }
+        if (resp && resp.fechaIngreso) {
+          this.empleadoSeleccionado.fechaIngreso = resp.fechaIngreso;
+          const idx = this.empleados.findIndex(e => e.id == this.empleadoSeleccionado.id);
+          if (idx >= 0) {
+            this.empleados[idx].fechaIngreso = resp.fechaIngreso;
+            this.empleados[idx].ultimoCorte = resp.corte || this.empleados[idx].ultimoCorte;
+          }
+        }
+        this.calcularBalanceEmpleado();
+        this.generales.cerrarModal();
+      },
+      error => {
+        this.cargando = false;
+        this.generales.interpretarError(error);
+      }
+    );
   }
 
   cambiarFiltroPeriodo(filtro: 'actual' | 'todos') {

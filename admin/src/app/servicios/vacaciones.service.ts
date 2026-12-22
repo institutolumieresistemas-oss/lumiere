@@ -34,6 +34,11 @@ export class VacacionesService {
     return this.http.post(url, body, { headers: this.headers }).pipe(map(respuesta => respuesta));
   }
 
+  reset(body: { idEmpleado: number | string, fechaCorte: string, diasPendientes: number, observaciones?: string, fechaIngreso?: string }) {
+    const url = this.uri + 'reset';
+    return this.http.post(url, body, { headers: this.headers }).pipe(map(respuesta => respuesta));
+  }
+
   /**
    * Tabulador Oficial de Vacaciones (Ley Federal del Trabajo / Reforma Vacaciones Dignas México)
    * 1 año  => 12 días
@@ -99,12 +104,20 @@ export class VacacionesService {
 
   /**
    * Calcula los periodos anuales de un empleado, las solicitudes de su año actual
-   * y los días pendientes a favor acumulados de periodos anteriores.
+   * y los días disponibles, respetando el último corte/reset si existe.
    */
-  calcularBalanceCompleto(fechaIngresoStr: string, todasLasSolicitudes: any[]) {
-    if (!fechaIngresoStr) {
+  calcularBalanceCompleto(fechaIngresoStr: string, todasLasSolicitudes: any[], ultimoCorte: any = null) {
+    const solicitudesValidas = (todasLasSolicitudes || []).filter(
+      s => s && s.eliminado != 1 && s.estatus !== 'Rechazado' && !!s.fechaInicio
+    );
+
+    if (!fechaIngresoStr && !ultimoCorte) {
       return {
+        fechaIngreso: null,
         aniosCumplidos: 0,
+        tieneCorte: false,
+        corte: null,
+        diasGeneradosPostCorte: 0,
         periodoActual: null,
         periodos: [],
         diasPendientesAnteriores: 0,
@@ -113,89 +126,184 @@ export class VacacionesService {
       };
     }
 
-    const partes = fechaIngresoStr.split('-');
-    const yIngreso = parseInt(partes[0], 10);
-    const mIngreso = parseInt(partes[1], 10) - 1;
-    const dIngreso = parseInt(partes[2], 10);
+    const ahora = new Date();
+    const hoy = new Date(ahora.getFullYear(), ahora.getMonth(), ahora.getDate());
 
-    const hoy = new Date();
-    const fechaAniversarioEsteAnio = new Date(hoy.getFullYear(), mIngreso, dIngreso);
-
-    // Determinar inicio del periodo activo de 1 año
-    let anioInicioPeriodo: number;
-    if (hoy >= fechaAniversarioEsteAnio) {
-      anioInicioPeriodo = hoy.getFullYear();
-    } else {
-      anioInicioPeriodo = hoy.getFullYear() - 1;
+    let yIngreso = 0, mIngreso = 0, dIngreso = 1;
+    let tieneFechaIngreso = false;
+    if (fechaIngresoStr && /^\d{4}-\d{2}-\d{2}/.test(fechaIngresoStr)) {
+      const partes = fechaIngresoStr.substring(0, 10).split('-');
+      yIngreso = parseInt(partes[0], 10);
+      mIngreso = parseInt(partes[1], 10) - 1;
+      dIngreso = parseInt(partes[2], 10);
+      tieneFechaIngreso = yIngreso >= 1950;
     }
 
-    if (anioInicioPeriodo < yIngreso) {
-      anioInicioPeriodo = yIngreso;
-    }
+    let aniosCumplidos = 0;
+    let fechaInicioPeriodoActual: Date = hoy;
+    let fechaFinPeriodoActual: Date = new Date(hoy.getFullYear() + 1, hoy.getMonth(), hoy.getDate());
+    let diasTabuladorActual = 0;
 
-    const fechaInicioPeriodoActual = new Date(anioInicioPeriodo, mIngreso, dIngreso);
-    const fechaFinPeriodoActual = new Date(anioInicioPeriodo + 1, mIngreso, dIngreso);
-
-    // Antigüedad cumplida al inicio de este periodo
-    const aniosCumplidos = Math.max(0, anioInicioPeriodo - yIngreso);
-    const diasTabuladorActual = this.obtenerDiasPorAntiguedad(Math.max(1, aniosCumplidos));
-
-    // Construir todos los periodos anuales transcurridos desde el ingreso
-    const periodos: any[] = [];
-    let diasPendientesAnteriores = 0;
-
-    for (let anio = yIngreso; anio <= anioInicioPeriodo; anio++) {
-      const pInicio = new Date(anio, mIngreso, dIngreso);
-      const pFin = new Date(anio + 1, mIngreso, dIngreso);
-      const esActual = anio === anioInicioPeriodo;
-      const aniosPeriodo = esActual ? Math.max(1, anio - yIngreso) : Math.max(1, (anio + 1) - yIngreso);
-      const diasPeriodo = this.obtenerDiasPorAntiguedad(aniosPeriodo);
-
-      // Filtrar solicitudes dentro de este periodo
-      const solicitudesPeriodo = todasLasSolicitudes.filter(s => {
-        if (!s.fechaInicio) return false;
-        const f = new Date(s.fechaInicio + 'T00:00:00');
-        return f >= pInicio && f < pFin;
-      });
-
-      const diasTomados = solicitudesPeriodo.reduce((acc, s) => acc + (parseInt(s.diasEfectivos, 10) || 0), 0);
-      const saldoAFavor = Math.max(0, diasPeriodo - diasTomados);
-
-      // Si es un periodo anterior, acumular días a favor no tomados
-      if (!esActual) {
-        diasPendientesAnteriores += saldoAFavor;
+    if (tieneFechaIngreso) {
+      const fechaAniversarioEsteAnio = new Date(hoy.getFullYear(), mIngreso, dIngreso);
+      let anioInicioPeriodo = hoy >= fechaAniversarioEsteAnio ? hoy.getFullYear() : hoy.getFullYear() - 1;
+      if (anioInicioPeriodo < yIngreso) {
+        anioInicioPeriodo = yIngreso;
       }
 
-      periodos.push({
-        anioInicio: anio,
-        anioFin: anio + 1,
-        fechaInicio: pInicio,
-        fechaFin: pFin,
-        fechaInicioStr: this.formatearFechaIso(pInicio),
-        fechaFinStr: this.formatearFechaIso(pFin),
-        etiqueta: `${this.formatearFechaCorta(pInicio)} - ${this.formatearFechaCorta(pFin)}`,
-        aniosCumplidos: aniosPeriodo,
-        diasTabulador: diasPeriodo,
-        diasTomados: diasTomados,
-        saldoAFavor: saldoAFavor,
-        esPeriodoActual: esActual,
-        solicitudes: solicitudesPeriodo
-      });
+      fechaInicioPeriodoActual = new Date(anioInicioPeriodo, mIngreso, dIngreso);
+      fechaFinPeriodoActual = new Date(anioInicioPeriodo + 1, mIngreso, dIngreso);
+      aniosCumplidos = Math.max(0, anioInicioPeriodo - yIngreso);
+      diasTabuladorActual = aniosCumplidos >= 1 ? this.obtenerDiasPorAntiguedad(aniosCumplidos) : 0;
     }
 
-    // Solicitudes del periodo actual
-    const solicitudesActuales = todasLasSolicitudes.filter(s => {
-      if (!s.fechaInicio) return false;
-      const f = new Date(s.fechaInicio + 'T00:00:00');
+    // MODO CON CORTE / RESET
+    if (ultimoCorte && ultimoCorte.fechaCorte) {
+      const fechaCorteStr = String(ultimoCorte.fechaCorte).substring(0, 10);
+      const fechaCorte = new Date(fechaCorteStr + 'T00:00:00');
+      const diasCorte = Math.max(0, parseInt(ultimoCorte.diasPendientes, 10) || 0);
+
+      let diasGeneradosPostCorte = 0;
+      const periodos: any[] = [];
+
+      if (tieneFechaIngreso) {
+        let n = 1;
+        while (n <= 60) {
+          const pInicio = new Date(yIngreso + n - 1, mIngreso, dIngreso);
+          const pFin = new Date(yIngreso + n, mIngreso, dIngreso);
+          if (pFin > hoy) {
+            break;
+          }
+          if (pFin > fechaCorte) {
+            const diasPeriodo = this.obtenerDiasPorAntiguedad(n);
+            diasGeneradosPostCorte += diasPeriodo;
+            periodos.push({
+              anioInicio: yIngreso + n - 1,
+              anioFin: yIngreso + n,
+              fechaInicio: pInicio,
+              fechaFin: pFin,
+              fechaInicioStr: this.formatearFechaIso(pInicio),
+              fechaFinStr: this.formatearFechaIso(pFin),
+              etiqueta: `${this.formatearFechaCorta(pInicio)} - ${this.formatearFechaCorta(pFin)}`,
+              aniosCumplidos: n,
+              diasTabulador: diasPeriodo,
+              esPeriodoActual: false
+            });
+          }
+          n++;
+        }
+      }
+
+      // Solicitudes visibles después de la fecha de corte (incluye rechazadas en tabla, pero solo descuenta válidas)
+      const solicitudesPostCorteVisibles = (todasLasSolicitudes || []).filter(s => {
+        if (!s || s.eliminado == 1 || !s.fechaInicio) return false;
+        const f = new Date(String(s.fechaInicio).substring(0, 10) + 'T00:00:00');
+        return f > fechaCorte;
+      });
+
+      const solicitudesPostCorteValidas = solicitudesValidas.filter(s => {
+        const f = new Date(String(s.fechaInicio).substring(0, 10) + 'T00:00:00');
+        return f > fechaCorte;
+      });
+
+      const diasTomadosPostCorte = solicitudesPostCorteValidas.reduce(
+        (acc, s) => acc + (parseInt(s.diasEfectivos, 10) || 0), 0
+      );
+
+      const diasDisponibles = Math.max(0, (diasCorte + diasGeneradosPostCorte) - diasTomadosPostCorte);
+
+      return {
+        fechaIngreso: fechaIngresoStr,
+        aniosCumplidos,
+        tieneCorte: true,
+        corte: {
+          ...ultimoCorte,
+          fechaCorteStr,
+          fechaCorteLegible: this.formatearFechaCorta(fechaCorte),
+          diasPendientes: diasCorte
+        },
+        diasGeneradosPostCorte,
+        periodoActual: {
+          inicio: fechaInicioPeriodoActual,
+          fin: fechaFinPeriodoActual,
+          inicioStr: this.formatearFechaIso(fechaInicioPeriodoActual),
+          finStr: this.formatearFechaIso(fechaFinPeriodoActual),
+          inicioLegible: this.formatearFechaCorta(fechaInicioPeriodoActual),
+          finLegible: this.formatearFechaCorta(fechaFinPeriodoActual),
+          proximaRenovacion: this.formatearFechaCorta(fechaFinPeriodoActual),
+          diasTabulador: diasTabuladorActual,
+          diasPendientesAnteriores: diasCorte + diasGeneradosPostCorte,
+          diasTomados: diasTomadosPostCorte,
+          diasDisponibles,
+          solicitudes: solicitudesPostCorteValidas
+        },
+        periodos,
+        diasPendientesAnteriores: diasCorte + diasGeneradosPostCorte,
+        diasDisponibles,
+        solicitudesActuales: solicitudesPostCorteVisibles
+      };
+    }
+
+    // MODO SIN CORTE (cálculo corregido: solo años cumplidos, sin duplicar año en curso y sin contar rechazadas)
+    const periodos: any[] = [];
+    let totalGeneradosAnteriores = 0;
+
+    if (tieneFechaIngreso && aniosCumplidos >= 1) {
+      for (let n = 1; n <= aniosCumplidos; n++) {
+        const pInicio = new Date(yIngreso + n - 1, mIngreso, dIngreso);
+        const pFin = new Date(yIngreso + n, mIngreso, dIngreso);
+        const esUltimoCumplido = (n === aniosCumplidos);
+        const diasPeriodo = this.obtenerDiasPorAntiguedad(n);
+
+        if (!esUltimoCumplido) {
+          totalGeneradosAnteriores += diasPeriodo;
+        }
+
+        periodos.push({
+          anioInicio: yIngreso + n - 1,
+          anioFin: yIngreso + n,
+          fechaInicio: pInicio,
+          fechaFin: pFin,
+          fechaInicioStr: this.formatearFechaIso(pInicio),
+          fechaFinStr: this.formatearFechaIso(pFin),
+          etiqueta: `${this.formatearFechaCorta(pInicio)} - ${this.formatearFechaCorta(pFin)}`,
+          aniosCumplidos: n,
+          diasTabulador: diasPeriodo,
+          esPeriodoActual: esUltimoCumplido
+        });
+      }
+    }
+
+    const solicitudesActualesVisibles = (todasLasSolicitudes || []).filter(s => {
+      if (!s || s.eliminado == 1 || !s.fechaInicio) return false;
+      const f = new Date(String(s.fechaInicio).substring(0, 10) + 'T00:00:00');
       return f >= fechaInicioPeriodoActual && f < fechaFinPeriodoActual;
     });
 
-    const diasTomadosActual = solicitudesActuales.reduce((acc, s) => acc + (parseInt(s.diasEfectivos, 10) || 0), 0);
-    const diasDisponibles = Math.max(0, (diasTabuladorActual + diasPendientesAnteriores) - diasTomadosActual);
+    const solicitudesActualesValidas = solicitudesValidas.filter(s => {
+      const f = new Date(String(s.fechaInicio).substring(0, 10) + 'T00:00:00');
+      return f >= fechaInicioPeriodoActual && f < fechaFinPeriodoActual;
+    });
+
+    const diasTomadosActual = solicitudesActualesValidas.reduce(
+      (acc, s) => acc + (parseInt(s.diasEfectivos, 10) || 0), 0
+    );
+
+    const diasTomadosAnteriores = solicitudesValidas
+      .filter(s => new Date(String(s.fechaInicio).substring(0, 10) + 'T00:00:00') < fechaInicioPeriodoActual)
+      .reduce((acc, s) => acc + (parseInt(s.diasEfectivos, 10) || 0), 0);
+
+    const diasPendientesAnteriores = Math.max(0, totalGeneradosAnteriores - diasTomadosAnteriores);
+    const totalGenerados = totalGeneradosAnteriores + diasTabuladorActual;
+    const totalTomados = diasTomadosAnteriores + diasTomadosActual;
+    const diasDisponibles = Math.max(0, totalGenerados - totalTomados);
 
     return {
       fechaIngreso: fechaIngresoStr,
       aniosCumplidos,
+      tieneCorte: false,
+      corte: null,
+      diasGeneradosPostCorte: 0,
       periodoActual: {
         inicio: fechaInicioPeriodoActual,
         fin: fechaFinPeriodoActual,
@@ -208,12 +316,12 @@ export class VacacionesService {
         diasPendientesAnteriores,
         diasTomados: diasTomadosActual,
         diasDisponibles,
-        solicitudes: solicitudesActuales
+        solicitudes: solicitudesActualesValidas
       },
       periodos,
       diasPendientesAnteriores,
       diasDisponibles,
-      solicitudesActuales
+      solicitudesActuales: solicitudesActualesVisibles
     };
   }
 
