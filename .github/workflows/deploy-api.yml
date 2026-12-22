@@ -65,6 +65,7 @@ jobs:
           username: ${{ secrets.HOSTINGER_SSH_USER || 'u740702945' }}
           password: ${{ secrets.HOSTINGER_SSH_PASSWORD }}
           key: ${{ secrets.HOSTINGER_SSH_KEY || secrets.SSH_PRIVATE_KEY }}
+          timeout: 180s
           script: |
             TARGET="${{ secrets.API_TARGET_DIR || '/home/u740702945/domains/lumieresiga.com/public_html/api' }}"
             mkdir -p "$TARGET"
@@ -89,6 +90,8 @@ jobs:
           username: ${{ secrets.HOSTINGER_SSH_USER || 'u740702945' }}
           password: ${{ secrets.HOSTINGER_SSH_PASSWORD }}
           key: ${{ secrets.HOSTINGER_SSH_KEY || secrets.SSH_PRIVATE_KEY }}
+          timeout: 180s
+          command_timeout: 10m
           script: |
             TARGET="${{ secrets.API_TARGET_DIR || '/home/u740702945/domains/lumieresiga.com/public_html/api' }}"
             cd "$TARGET"
